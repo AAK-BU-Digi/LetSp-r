@@ -17,6 +17,11 @@ const RULE_ID_CSV_DOMAINS = 1;          // Én samlet regel for alle almindelige
 const RULE_ID_CSV_PATTERN_BASE = 1000;  // Wildcard- og sti-regler (én regel pr. linje)
 const RULE_ID_AI_BASE = 900000;         // AI-regler
 
+// Blokeringslistens regler gælder både hele sider og indlejrede rammer (iframes).
+// Spilportaler er ofte tomme facader, der henter spillene fra få fælles kilder i iframes.
+// Står kilden på listen, forsvinder spillet fra alle facader på én gang.
+const CSV_RESOURCE_TYPES = ['main_frame', 'sub_frame'];
+
 // Chrome tillader højst 5.000 dynamiske "usikre" regler (redirect m.fl.).
 // Vi holder lidt luft til AI-reglerne.
 const MAX_PATTERN_RULES = 4900;
@@ -265,7 +270,7 @@ function buildCsvRules(entries, redirectBase, useRegexSubstitution = true) {
 
     const condition = {
       requestDomains: domains,
-      resourceTypes: ['main_frame']
+      resourceTypes: CSV_RESOURCE_TYPES
     };
     if (useRegexSubstitution) {
       condition.regexFilter = '^https?://([^/?#:]+).*$';
@@ -295,7 +300,7 @@ function buildCsvRules(entries, redirectBase, useRegexSubstitution = true) {
       },
       condition: {
         urlFilter: toUrlFilter(entry),
-        resourceTypes: ['main_frame']
+        resourceTypes: CSV_RESOURCE_TYPES
       }
     });
   });

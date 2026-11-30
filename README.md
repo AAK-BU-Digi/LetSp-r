@@ -65,6 +65,8 @@ Format for adresser i CSV-filen
   youtube.com/shorts    Blokerer kun den angivne sti
   temu.*/da             Blokerer stien på alle topdomæner
 
+  Blokeringen gælder både hele sider og indhold, der er indlejret på andre sider (iframes). Spilportaler er ofte tomme facader, der henter spillene fra få fælles kilder, fx en adresse på gitlab.io eller pages.dev. Sættes kilden på listen, forsvinder spillet fra alle facader, der bruger den. Bloker aldrig hele github.io, gitlab.io, pages.dev eller lignende gratis hoteller, da de også bruges til elevprojekter og skolesider – skriv den fulde adresse.
+
   http://, https:// og www. fjernes automatisk, og æ, ø og å i domæner oversættes automatisk. Blokeringen gælder både http og https. Stjerner andre steder (fx *spil*) understøttes ikke og springes over.
 
   Adresser med parametre (?…) eller fragment (#…) springes over og logges som fejl i service workerens konsol. En regel kan ikke matche parametre præcist, og at fjerne dem ville gøre reglen bredere end tiltænkt: google.com/search?udm=50 ville blive til google.com/search og blokere alle søgninger. Skriv domænet eller stien uden parametre. (Googles AI-tilstand, udm=50, håndteres i forvejen af aiBlockMode.)
