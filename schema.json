@@ -37,9 +37,10 @@
       "type": "string",
       "enum": [
         "enabled",
+        "strict",
         "disabled"
       ],
-      "description": "Vælg om AI-elementer på Google, Bing og Ecosia skal skjules, og om Googles AI-tilstand (udm=50) skal omdirigeres til almindelig søgning."
+      "description": "'enabled' (standard): skjuler AI-oversigter og knapper til AI-tilstand på Google, Bing og Ecosia, og sender Googles AI-tilstand (udm=50, /ai og /aimode) videre til almindelig søgning. 'strict': som 'enabled', og desuden vises alle Google-søgninger i Googles 'Web'-visning (udm=14), hvor der slet ingen AI-oversigt er. Faktabokse, lommeregner, oversættelse og billedrækker forsvinder også fra søgeresultaterne. 'disabled': AI-filteret er slået fra."
     },
     "educationCsvUrl": {
       "type": "string",

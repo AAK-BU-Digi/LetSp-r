@@ -1,6 +1,6 @@
 # Chrome Web Store – LetSpær
 
-> Sidst opdateret: 2026-11-30 (version 1.12)
+> Sidst opdateret: 2026-11-30 (version 1.13)
 >
 > Ét sted til alt, der skal udfyldes i Chrome Web Stores udviklerkonsol. Opdatér filen, når
 > rettigheder, dataforbrug eller funktioner ændres. Filen kommer ikke med i pakken (se `package.sh`).
@@ -134,6 +134,7 @@ Skal andre kommuner kunne installere selve udvidelsen og ikke kun bruge jeres li
 
 | Version | Dato | Ændringer | Status |
 |---|---|---|---|
+| 1.13 | **[bekræft]** | AI-filteret skjuler ikke længere almindelige søgeresultater; regler pr. søgemaskine; nordiske sprog; Googles AI-tilstand via /ai og /aimode omdirigeres. Ny værdi aiBlockMode "strict" viser alle Google-søgninger i Web-visningen. Blokeringslisten har altid forrang | Udkast |
 | 1.12 | **[bekræft]** | Blokeringslisten gælder også indlejret indhold (iframes) | Udkast |
 | 1.11 | **[bekræft]** | Adresser med ? eller # i listerne springes over i stedet for at blive gjort bredere. Ny politik refreshNow tvinger enhederne til at hente listerne. Politikændringer hentes spredt over 30–90 sekunder | Udkast |
 | 1.10 | **[bekræft]** | Spil-detektionen genkender Minecraft (tvetydigt navn: titel med spilord eller domæne) og Eaglercraft. Tidligere projektnavn fjernet fra blokeringssiden og koden | Udkast |

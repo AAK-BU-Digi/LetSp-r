@@ -22,6 +22,15 @@ const RULE_ID_AI_BASE = 900000;         // AI-regler
 // Står kilden på listen, forsvinder spillet fra alle facader på én gang.
 const CSV_RESOURCE_TYPES = ['main_frame', 'sub_frame'];
 
+// Prioriteter: højeste tal vinder, når flere regler matcher samme adresse.
+// Blokeringslisten vinder altid, så fx en prøveliste, der blokerer Google, ikke kan omgås
+// via AI-reglerne (herunder tilladelsesreglen i aiBlockMode "strict").
+const PRIORITY_CSV = 10;
+const PRIORITY_AI_MODE = 4;        // AI-tilstand -> almindelig søgning
+const PRIORITY_STRICT_ALLOW = 3;   // strict: søgninger med eget filter (billeder, nyheder …) får lov
+const PRIORITY_STRICT_WEB = 2;     // strict: alle andre søgninger -> "Web"-visning (udm=14)
+const PRIORITY_AI_BLOCK = 2;       // Bing/Ecosia: bloker AI-endepunkter
+
 // Chrome tillader højst 5.000 dynamiske "usikre" regler (redirect m.fl.).
 // Vi holder lidt luft til AI-reglerne.
 const MAX_PATTERN_RULES = 4900;
@@ -278,7 +287,7 @@ function buildCsvRules(entries, redirectBase, useRegexSubstitution = true) {
 
     rules.push({
       id: RULE_ID_CSV_DOMAINS,
-      priority: 1,
+      priority: PRIORITY_CSV,
       action: { type: 'redirect', redirect },
       condition
     });
@@ -293,7 +302,7 @@ function buildCsvRules(entries, redirectBase, useRegexSubstitution = true) {
   patterns.forEach((entry, index) => {
     rules.push({
       id: RULE_ID_CSV_PATTERN_BASE + index,
-      priority: 1,
+      priority: PRIORITY_CSV,
       action: {
         type: 'redirect',
         redirect: { url: appendParams(redirectBase, { reason: 'csv', domain: entry.display }) }
@@ -308,7 +317,9 @@ function buildCsvRules(entries, redirectBase, useRegexSubstitution = true) {
   return rules;
 }
 
-function buildAiRules() {
+// strict = true: alle Google-søgninger vises i "Web"-visningen (udm=14), hvor Google slet
+// ikke viser AI-oversigter. Det virker i netværket og afhænger ikke af Googles sidestruktur.
+function buildAiRules(strict = false) {
   const rules = [];
 
   // Bing/Ecosia: bloker AI-endepunkter, der indlæses inde i søgesiden
@@ -316,7 +327,7 @@ function buildAiRules() {
   aiUrlPatterns.forEach((pattern, idx) => {
     rules.push({
       id: RULE_ID_AI_BASE + idx,
-      priority: 2,
+      priority: PRIORITY_AI_BLOCK,
       action: { type: 'block' },
       condition: {
         urlFilter: pattern,
@@ -329,7 +340,7 @@ function buildAiRules() {
   // Google: AI-tilstand (udm=50) omskrives til den almindelige "Web"-visning (udm=14)
   rules.push({
     id: RULE_ID_AI_BASE + 100,
-    priority: 2,
+    priority: PRIORITY_AI_MODE,
     action: {
       type: 'redirect',
       redirect: {
@@ -343,6 +354,53 @@ function buildAiRules() {
       resourceTypes: ['main_frame']
     }
   });
+
+  // Google: AI-tilstand via stierne /ai og /aimode sendes til en almindelig søgning (udm=14).
+  // Forespørgslen (fx ?q=...) bevares; kun stien skiftes, og udm=14 tilføjes.
+  rules.push({
+    id: RULE_ID_AI_BASE + 101,
+    priority: PRIORITY_AI_MODE,
+    action: {
+      type: 'redirect',
+      redirect: {
+        transform: {
+          path: '/search',
+          queryTransform: { addOrReplaceParams: [{ key: 'udm', value: '14' }] }
+        }
+      }
+    },
+    condition: {
+      regexFilter: '^https?://www\\.google\\.[a-z.]+/(ai|aimode)(/[^?#]*)?([?#].*)?$',
+      resourceTypes: ['main_frame']
+    }
+  });
+
+  if (strict) {
+    // Søgninger, der allerede har valgt en visning (udm=2 billeder, tbm=nws nyheder osv.), får lov.
+    // AI-tilstand (udm=50) har højere prioritet og omdirigeres stadig.
+    rules.push({
+      id: RULE_ID_AI_BASE + 200,
+      priority: PRIORITY_STRICT_ALLOW,
+      action: { type: 'allow' },
+      condition: {
+        regexFilter: '^https?://www\\.google\\.[a-z.]+/search\\?(.*&)?(udm|tbm)=',
+        resourceTypes: ['main_frame']
+      }
+    });
+    // Alle andre søgninger sendes til "Web"-visningen
+    rules.push({
+      id: RULE_ID_AI_BASE + 201,
+      priority: PRIORITY_STRICT_WEB,
+      action: {
+        type: 'redirect',
+        redirect: { transform: { queryTransform: { addOrReplaceParams: [{ key: 'udm', value: '14' }] } } }
+      },
+      condition: {
+        regexFilter: '^https?://www\\.google\\.[a-z.]+/search\\?',
+        resourceTypes: ['main_frame']
+      }
+    });
+  }
 
   return rules;
 }
@@ -378,7 +436,7 @@ async function doUpdate() {
     LetSpaerLog.log(`[LetSpær:BG] Undervisningstjenester opdateret: ${educationList.length} adresser.`);
   }
 
-  const aiRules = aiBlockEnabled ? buildAiRules() : [];
+  const aiRules = aiBlockEnabled ? buildAiRules(config.aiBlockMode === 'strict') : [];
   const currentRules = await chrome.declarativeNetRequest.getDynamicRules();
 
   // Hentning fejlede: behold CSV-reglerne, men opdater stadig AI-reglerne
@@ -405,7 +463,7 @@ async function doUpdate() {
   const patternCount = entries.length - domainCount;
   await chrome.storage.local.set({ lastUpdate: Date.now() });
 
-  LetSpaerLog.log(`[LetSpær:BG] Dynamiske regler opdateret: ${domainCount} domæner og ${patternCount} wildcard-/sti-adresser blokeret (AI-filter: ${aiBlockEnabled ? 'Aktiv' : 'Deaktiveret'}).`);
+  LetSpaerLog.log(`[LetSpær:BG] Dynamiske regler opdateret: ${domainCount} domæner og ${patternCount} wildcard-/sti-adresser blokeret (AI-filter: ${config.aiBlockMode === 'strict' ? 'Strict' : aiBlockEnabled ? 'Aktiv' : 'Deaktiveret'}).`);
 }
 
 // Kører én opdatering ad gangen. Kommer der en ny anmodning undervejs

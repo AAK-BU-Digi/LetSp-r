@@ -14,7 +14,11 @@ Når din extension er blevet udgivet, skal du tildele den til brugerne i Googles
   
   "updateInterval": Hvor ofte skal CSV-filerne hentes, i millisekunder: 300000 = 5 minutter, 600000 = 10 minutter, 1800000 = 30 minutter (standard). Med mange tusinde enheder bør intervallet ikke være for kort, da hver opdatering henter listerne fra Google Sheets.
 
-  "aiBlockMode": Brug automatisk logik, som blokkerer for AI-tilstand på Googles søgemaskine.
+  "aiBlockMode": Styrer AI-filteret på Google, Bing og Ecosia.
+    - "enabled" (standard): Skjuler AI-oversigter og knapper til AI-tilstand, og sender Googles AI-tilstand (udm=50, /ai og /aimode) videre til almindelig søgning, før siden indlæses. Filteret skjuler kun det, der med sikkerhed er AI-indhold, og aldrig søgefeltet eller almindelige søgeresultater. Knapper og overskrifter genkendes på dansk, engelsk, svensk, norsk og tysk.
+    - "strict": Som "enabled", og desuden vises alle Google-søgninger i Googles "Web"-visning (udm=14), hvor Google slet ikke viser AI-oversigter. Det sker i netværket og virker, uanset hvordan Google ændrer sine sider. Prisen er, at resultaterne kun er almindelige links: faktabokse, lommeregner, oversættelse, billedrækker og lignende forsvinder også. Billed-, nyheds- og videosøgning virker som normalt.
+    - "disabled": AI-filteret er slået fra.
+  Blokeringslisten har altid forrang: blokerer en liste fx Google under en prøve, kan det ikke omgås via AI-filteret.
 
   "educationCsvUrl": Adressen til offentlig CSV-fil med tjenester, som er relevante i undervisningen. Tjenesterne undtages fra al automatisk analyse – i dag spil-detektionen, og fremover også andre automatiske blokeringer (fx webbutikker eller chatrouletter). Listen hentes med samme interval som blokeringslisten. Den påvirker ikke blokeringslisten: står en tjeneste på begge lister, bliver den blokeret.
 
