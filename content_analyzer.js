@@ -183,12 +183,14 @@ const GAME_NAMES = [
   "world's hardest game", 'learn to fly', 'burrito bison', 'duck life', 'cluster rush', 'bacon may die',
   'jetpack joyride', 'doodle jump', 'tiny fishing', 'bubble shooter', 'snow rider', 'escape road',
   'level devil', 'blumgi', 'gun mayhem', 'raft wars', 'build now gg', 'bloxorz', 'traffic racer',
-  'highway racer', 'football legends', 'basket random', 'volley random', 'boxing random', 'soccer random'
+  'highway racer', 'football legends', 'basket random', 'volley random', 'boxing random', 'soccer random',
+  'melon playground', 'melon sandbox', 'lolbeans', 'fall guys'
 ];
 // Navne, der også er almindelige ord eller undervisningsemner ("slope" i matematik, "snake" i
 // programmering, "minecraft" i Minecraft Education). De tæller kun i titlen sammen med et spilord,
 // der står uden for navnet, eller i domænet – aldrig alene i stien eller i et katalog.
-const AMBIGUOUS_GAME_NAMES = ['slope', 'tetris', 'snake game', '2048', 'run 3', 'minecraft', 'luanti', 'minetest', 'pac-man', 'pacman'];
+const AMBIGUOUS_GAME_NAMES = ['slope', 'tetris', 'snake game', '2048', 'run 3', 'minecraft', 'luanti', 'minetest', 'pac-man', 'pacman',
+  'among us'];
 const GAME_WORDS = ['game', 'games', 'spil', 'spel', 'play', 'unblocked'];
 const GAME_NAMES_SOURCE = `(?<![\\p{L}\\p{N}])(${GAME_NAMES.map(escapeRegex).join('|')})(?![\\p{L}\\p{N}])`;
 const GAME_NAMES_REGEX = new RegExp(GAME_NAMES_SOURCE, 'giu');   // Til at finde alle navne i et katalog
@@ -197,7 +199,7 @@ const GAME_NAMES_TEST = new RegExp(GAME_NAMES_SOURCE, 'iu');     // Til at tjekk
 // Afgørende: ord og navne, der stort set kun bruges af sider, der skal omgå skolens filter
 const OBFUSCATED_WORDS = ['g4mes', 'gam3s', 'g4m3s', 'gmes', 'g mes', 'unbl0cked', 'unbl cked', 'unblocke', 'pr0xy', 'pr xy', 'g4me'];
 const UNBLOCKED_BRANDS = ['classroom 6x', 'games 66', 'games 67', 'games 76', 'games 77', 'games 99', 'games 911',
-  'tyrone\'s unblocked', 'unblocked 66', 'unblocked 76', 'unblocked 77', 'ubg 66', 'ubg 76', 'ubg 100'];
+  'tyrone\'s unblocked', 'unblocked 66', 'unblocked 76', 'unblocked 77', 'ubg 66', 'ubg 76', 'ubg 100', 'freezenova'];
 
 // Indhold: SEO-fraser, som spilportaler skriver til søgemaskinerne. Generiske fraser som
 // "free online games" bruges også af fx nyhedsportaler med en spilsektion, så de tæller som
@@ -264,6 +266,25 @@ function largeCanvasInfo() {
   return { any, large: largest >= 0.3, share: Math.round(largest * 100) };
 }
 
+// Et stort indlejret vindue (iframe) er typisk spillet på en spilside. Video, dokumenter og
+// skoleværktøjer, som lærere indlejrer, tæller ikke.
+const EMBED_NOT_GAME = /(^|\.)(youtube(-nocookie)?\.com|vimeo\.com|google\.com|googleusercontent\.com|canva\.com|padlet\.com|prezi\.com|genial\.ly|thinglink\.com|office\.com|microsoft\.com|sharepoint\.com|dr\.dk|tv2\.dk|skoletube\.dk|wikipedia\.org|h5p\.org|kahoot\.it|kahoot\.com|geogebra\.org|desmos\.com|phet\.colorado\.edu|scratch\.mit\.edu|spotify\.com|soundcloud\.com|twitch\.tv|facebook\.com|instagram\.com|tiktok\.com|twitter\.com|x\.com)$/;
+function largeFrameShare() {
+  const vw = window.innerWidth || 1;
+  const vh = window.innerHeight || 1;
+  let largest = 0;
+  for (const el of document.querySelectorAll('iframe')) {
+    const r = el.getBoundingClientRect();
+    if (r.width < 300 || r.height < 200) continue;
+    const src = el.src || '';
+    if (!/^https?:/i.test(src) || EMBED_NOT_GAME.test(hostOf(src))) continue;
+    const w = Math.min(r.right, vw) - Math.max(r.left, 0);
+    const h = Math.min(r.bottom, vh) - Math.max(r.top, 0);
+    if (w > 0 && h > 0) largest = Math.max(largest, (w * h) / (vw * vh));
+  }
+  return Math.round(largest * 100);
+}
+
 // Spilkatalog: kendte spilnavne i links og billedtekster, eller mange links til spilsider
 function catalogInfo() {
   const names = new Set();
@@ -317,6 +338,7 @@ function analyzeGame() {
       break;
     }
   }
+  if (!decisive.length && /unbl[o0]cked/.test(hostname)) add(decisive, '"Unblocked" i domænet', 0);
   const obfuscated = OBFUSCATED_WORDS.find(w => containsWholeWord(seoText, w) || containsWholeWord(urlText, w));
   if (obfuscated) add(decisive, `Sløret ord: "${obfuscated}"`, 0);
   if (!obfuscated && hostname === 'sites.google.com') {
@@ -350,6 +372,8 @@ function analyzeGame() {
   const seoHits = SEO_PHRASES.filter(p => containsWholeWord(seoText, p))
     .filter((p, _, all) => !all.some(q => q !== p && q.includes(p)));   // "gratis onlinespil" tæller ikke oven i "spil gratis onlinespil"
   seoHits.slice(0, 2).forEach(p => add(content, `SEO-spilfrase: "${p}"`, 4));
+  // En portal skriver frasen i selve fanens titel ("Free Online Games | …"); en nyhed eller anmeldelse sjældent
+  if (seoHits.some(p => containsWholeWord(title, p))) add(content, 'SEO-spilfrase i titlen', 3);
   if (containsWholeWord(metaKeywords, 'game') && containsWholeWord(metaKeywords, 'play') && containsWholeWord(metaKeywords, 'online')) {
     add(content, 'Spilord i meta keywords', 3);
   }
@@ -383,12 +407,14 @@ function analyzeGame() {
   const emulators = new Set([...probe.emulators, ...matchScripts(scriptSrcs, EMULATOR_SCRIPTS)]);
   const mediaLibs = new Set([...probe.mediaLibs, ...matchScripts(scriptSrcs, MEDIA_SCRIPTS)]);
   const canvas = largeCanvasInfo();
+  const frameShare = canvas.large ? 0 : largeFrameShare();
 
   if (engines.size) add(technical, `Spilmotor: ${[...engines].join(', ')}`, 6);
   if (distributors.size) add(decisive, `Spildistributørens SDK: ${[...distributors].join(', ')}`, 0);
   if (emulators.size) add(decisive, `Emulator til konsolspil: ${[...emulators].join(', ')}`, 0);
   if (pointerLocked) add(technical, 'Siden har låst musen', 5);
   if (canvas.large) add(technical, `Stort lærred (${canvas.share} % af rammen)`, 3);
+  else if (frameShare >= 30) add(technical, `Stort indlejret vindue (${frameShare} % af rammen)`, 3);
   else if (canvas.any) add(technical, 'Lærred eller indlejret objekt', 1);
   if (mediaLibs.size && !engines.size) add(technical, `Grafikbibliotek: ${[...mediaLibs].join(', ')}`, 2);
 
