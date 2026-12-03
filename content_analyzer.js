@@ -16,7 +16,9 @@
 //     spildistributørens SDK).
 //  2. Indhold og teknik: mindst 3 point af hver.
 //  3. Et spil kører: spilmotor eller låst mus sammen med et stort lærred.
-//  4. Spilportal: SEO-spilfrase sammen med et spilkatalog, eller et stort spilkatalog alene.
+//  4. Spilportal: mindst 7 indholdspoint, heraf et portaltegn (SEO-spilfrase, spilkatalog eller
+//     spilord i meta keywords).
+//  5. Stort spilkatalog: mindst 10 kendte spil.
 // Indhold alene (en anmeldelse, en nyhed om et spil) eller teknik alene (en simulering, en
 // graf) blokerer ikke.
 
@@ -395,11 +397,13 @@ function analyzeGame() {
   const contentPoints = sum(content);
   const technicalPoints = sum(technical);
   const strongTechnical = engines.size > 0 || pointerLocked;
+  // Typisk for portaler, sjældent for anmeldelser og nyheder: SEO-fraser, spilkatalog, spilord i meta keywords
+  const portalSignal = catalogFound || seoHits.length > 0 || content.some(x => x.label === 'Spilord i meta keywords');
   let rule = '';
   if (decisive.length) rule = 'Afgørende signal';
   else if (contentPoints >= 3 && technicalPoints >= 3) rule = 'Indhold og teknik';
   else if (strongTechnical && canvas.large) rule = 'Et spil kører';
-  else if (catalogFound && seoHits.length) rule = 'Spilportal';
+  else if (portalSignal && contentPoints >= 7) rule = 'Spilportal';
   else if (catalog.names.length >= 10) rule = 'Stort spilkatalog';
 
   const label = (prefix, x) => `[${prefix}] ${x.label}${x.points ? ` (+${x.points})` : ''}`;

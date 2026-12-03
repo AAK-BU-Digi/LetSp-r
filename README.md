@@ -59,9 +59,9 @@ Sådan genkendes et spil
     1. Afgørende signal: "unblocked" sammen med spilord, sløret stavning som "g4mes", kendte omgåelsesportaler, en fane forklædt som en Google-tjeneste, en emulator til konsolspil eller en spildistributørs SDK.
     2. Indhold og teknik: mindst 3 point af hver.
     3. Et spil kører: spilmotor eller låst mus sammen med et lærred, der fylder mindst 30 % af rammen.
-    4. Spilportal: SEO-spilfrase sammen med et katalog af spil.
+    4. Spilportal: mindst 7 indholdspoint, heraf et portaltegn (SEO-spilfrase, katalog af spil eller spilord i meta keywords).
     5. Stort spilkatalog: mindst 10 kendte spil på siden.
-  Indhold alene (en anmeldelse, en nyhed om et spil) eller teknik alene (en simulering, en grafregner) blokerer ikke. Siden analyseres igen, når den ændrer sig, så en portal, der skifter til et spil uden at indlæse en ny side, fanges også.
+  Indhold uden portaltegn (en anmeldelse, en nyhed om et spil) eller teknik alene (en simulering, en grafregner) blokerer ikke. Siden analyseres igen, når den ændrer sig, så en portal, der skifter til et spil uden at indlæse en ny side, fanges også.
 
 Spil-detektion og spil i iframes
 
