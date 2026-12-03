@@ -1,5 +1,6 @@
-// popup.js – LetSpær-popup til pilotforløb (kun aktiv når debugLogging = "enabled").
-// Spørger fanens rammer direkte om deres seneste resultat. Intet gemmes.
+// popup.js – LetSpær-popup til fejlsøgning (kun aktiv når debugLogging = "enabled").
+// Viser, hvordan den aktuelle side er vurderet. Spørger fanens rammer direkte om deres
+// seneste resultat. Intet gemmes, og intet sendes nogen steder hen.
 
 const MODE_TEXT = { daily: 'daglig', exam: 'prøve' };
 
@@ -62,6 +63,9 @@ function infoFromFrames(frames, tabUrl) {
     page: top ? top.page : letspaerSafePageUrl(tabUrl),
     status: top ? top.status : 'unavailable',
     score: top ? top.score : undefined,
+    content: top ? top.content : undefined,
+    technical: top ? top.technical : undefined,
+    rule: top ? top.rule : '',
     signals: top ? top.signals : [],
     frames: interesting.map(f => ({ page: f.page, status: f.status, score: f.score, signals: f.signals })),
     hiddenFrames: frames.filter(f => !f.isTop).length - interesting.length
@@ -76,24 +80,21 @@ function el(tag, text, className) {
   return node;
 }
 
-function render(info, report, config) {
+function render(info) {
   document.getElementById('page').textContent = info.page || 'Ukendt side';
 
   const statusEl = document.getElementById('status');
   statusEl.textContent = letspaerStatusText(info.status);
   if (/^blocked|^would_block/.test(info.status)) statusEl.className = 'over';
-  else if (/education/.test(info.status)) statusEl.className = 'ok';
+  else if (/education|search_page/.test(info.status)) statusEl.className = 'ok';
 
-  // Pointbjælke med markering ved grænsen
-  if (typeof info.score === 'number') {
-    const gauge = document.getElementById('gauge');
-    const scaleMax = Math.max(LETSPAER_GAME_THRESHOLD * 2, info.score);
-    gauge.hidden = false;
-    if (info.score >= LETSPAER_GAME_THRESHOLD) gauge.classList.add('over');
-    document.getElementById('score').textContent = info.score;
-    document.getElementById('scoreLabel').textContent = `point, grænse ${LETSPAER_GAME_THRESHOLD}`;
-    document.getElementById('fill').style.width = `${(info.score / scaleMax) * 100}%`;
-    document.getElementById('limit').style.left = `${(LETSPAER_GAME_THRESHOLD / scaleMax) * 100}%`;
+  // Indhold og teknik: en side blokeres først, når der er spilindhold og et kørende spil
+  // (eller et afgørende signal), så de to tal vises hver for sig sammen med reglen
+  if (typeof info.content === 'number') {
+    document.getElementById('gauge').hidden = false;
+    document.getElementById('content').textContent = info.content;
+    document.getElementById('technical').textContent = info.technical;
+    document.getElementById('rule').textContent = info.rule ? `Regel: ${info.rule}` : 'Ingen blokeringsregel opfyldt';
   }
 
   const signalsEl = document.getElementById('signals');
@@ -126,39 +127,11 @@ function render(info, report, config) {
     document.getElementById('frames').appendChild(details);
   }
 
-  // Kan siden ikke analyseres, er der intet at sende
   if (info.status === 'unavailable') {
     document.getElementById('note').textContent = info.note || 'LetSpær analyserer kun almindelige hjemmesider.';
-    return;
-  }
-
-  // Knapper
-  const send = document.getElementById('send');
-  const copy = document.getElementById('copy');
-  const formUrl = letspaerFormUrl(config.reportFormUrl, report.fields);
-  copy.hidden = false;
-  if (formUrl) {
-    send.hidden = false;
-    send.addEventListener('click', () => {
-      chrome.tabs.create({ url: formUrl });
-      window.close();
-    });
   } else {
-    copy.classList.add('primary');
+    document.getElementById('note').textContent = `LetSpær ${info.version}, ${info.mode} tilstand.`;
   }
-  copy.addEventListener('click', async () => {
-    try {
-      await navigator.clipboard.writeText(report.text);
-      copy.textContent = 'Kopieret';
-    } catch (e) {
-      copy.textContent = 'Kunne ikke kopiere';
-    }
-  });
-
-  document.getElementById('note').textContent = (formUrl
-    ? 'Formularen åbner udfyldt med det, du ser her. Skriv gerne, hvad du undrer dig over, før du sender. '
-    : 'Indsæt teksten i en mail til den pilotansvarlige. ')
-    + 'Kun sidens adresse uden parametre, point og signaler sendes – intet om dig.';
 }
 
 (async function init() {
@@ -168,7 +141,7 @@ function render(info, report, config) {
     return;
   }
 
-  const config = await getManaged(['sheetMode', 'blockedPageMode', 'blockedPageUrl', 'reportFormUrl']);
+  const config = await getManaged(['sheetMode', 'blockedPageMode', 'blockedPageUrl']);
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   const tabUrl = tab && tab.url;
 
@@ -180,7 +153,7 @@ function render(info, report, config) {
     info = infoFromFrames(frames, tabUrl);
     if (!frames.length) {
       info.status = 'unavailable';
-      info.note = 'Genindlæs siden og prøv igen. Er det en blokeringsside, så brug knappen på selve siden.';
+      info.note = 'Genindlæs siden og prøv igen. Er det en blokeringsside, står point og signaler på selve siden.';
     }
   } else {
     info = { page: letspaerSafePageUrl(tabUrl || ''), status: 'unavailable', signals: [] };
@@ -189,6 +162,5 @@ function render(info, report, config) {
   info.version = chrome.runtime.getManifest().version;
   info.mode = MODE_TEXT[config.sheetMode] || MODE_TEXT.daily;
 
-  const report = letspaerBuildReport(info);
-  render(info, report, config);
+  render(info);
 })();

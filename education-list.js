@@ -39,6 +39,20 @@ function letspaerMatchesEntry(hostname, pathname, entry) {
   return pathname === entry.path || pathname.startsWith(entry.path + '/');
 }
 
+// Google Oversæt viser oversatte websider på en adresse som www-poki-com.translate.goog:
+// punktummer bliver til "-", og bindestreger, der står i adressen i forvejen, bliver til "--".
+// Returnerer den oprindelige adresse (www.poki.com), eller null hvis det ikke er en oversat adresse.
+const LETSPAER_TRANSLATE_SUFFIX = '.translate.goog';
+
+function letspaerDecodeTranslateHost(hostname) {
+  const host = String(hostname || '').toLowerCase();
+  if (!host.endsWith(LETSPAER_TRANSLATE_SUFFIX)) return null;
+  const label = host.slice(0, -LETSPAER_TRANSLATE_SUFFIX.length);
+  if (!label || label.includes('.') || !/^[a-z0-9-]+$/.test(label)) return null;
+  const original = label.replace(/--/g, '\u0000').replace(/-/g, '.').replace(/\u0000/g, '-');
+  return original.includes('.') ? original : null;
+}
+
 function letspaerIsEducationService(urlStr, educationList) {
   let url;
   try {
@@ -51,5 +65,9 @@ function letspaerIsEducationService(urlStr, educationList) {
   const hostname = url.hostname.toLowerCase();
   const pathname = url.pathname.toLowerCase().replace(/\/+$/, '') || '';
 
-  return (educationList || []).some(entry => letspaerMatchesEntry(hostname, pathname, entry));
+  // En godkendt side, der læses gennem Google Oversæt, er stadig godkendt
+  const original = letspaerDecodeTranslateHost(hostname);
+  return (educationList || []).some(entry =>
+    letspaerMatchesEntry(hostname, pathname, entry) ||
+    (original !== null && letspaerMatchesEntry(original, pathname, entry)));
 }

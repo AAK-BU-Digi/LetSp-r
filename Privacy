@@ -17,13 +17,12 @@ The Extension regularly fetches a block list and a list of approved educational 
 **3. Data that can leave the device**
 
 * **Blocked page explanation:** When a site is blocked, the Extension shows a page explaining why. If the administrator has chosen to use the school's own external block page, the host name of the blocked site (for example "example.com") is sent to that page. The full address, including search terms and other parameters, is never sent.
-* **Error reports during a pilot:** Only when the administrator has turned on troubleshooting, a user can choose to send an error report about a page. The report is sent to a Google Form operated by the school and contains: the page address without parameters, whether and why the page was blocked, the analysis score and the signals found, the Extension's version and mode, and the time. The Extension adds no information about the user. A report is only sent when the user actively presses "Send fejlmelding".
 
-The Extension contains no analytics, tracking or advertising, and sends no other data.
+The Extension contains no analytics, tracking or advertising, sends no other data, and has no function for sending reports or feedback.
 
 **4. Third-party services**
 
-The administrator may host the lists and the error report form on Google services (Google Sheets and Google Forms). Their handling of data is covered by Google's privacy policy: https://policies.google.com/privacy
+The administrator may host the lists on Google services such as Google Sheets. Their handling of data is covered by Google's privacy policy: https://policies.google.com/privacy
 
 **5. Data sharing**
 
@@ -31,7 +30,7 @@ The Extension does not sell or share data with third parties.
 
 **6. Retention and deletion**
 
-Data stored by the Extension on the device is deleted when the Extension is removed. Error reports are kept by the school according to its own retention rules.
+Data stored by the Extension on the device is deleted when the Extension is removed.
 
 **7. Changes to this privacy policy**
 

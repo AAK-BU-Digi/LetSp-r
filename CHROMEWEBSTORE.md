@@ -1,6 +1,6 @@
 # Chrome Web Store – LetSpær
 
-> Sidst opdateret: 2026-11-30 (version 1.13)
+> Sidst opdateret: 2026-11-30 (version 1.15)
 >
 > Ét sted til alt, der skal udfyldes i Chrome Web Stores udviklerkonsol. Opdatér filen, når
 > rettigheder, dataforbrug eller funktioner ændres. Filen kommer ikke med i pakken (se `package.sh`).
@@ -50,18 +50,12 @@ Helps students focus in class by blocking distracting websites, browser games an
 | Element | Størrelse | Status | Fil |
 |---|---|---|---|
 | Butiksikon | 128×128 PNG | ✅ Klar | `icons/icon-128.png` (96×96 motiv med 16 px margen) |
-| Skærmbillede 1 | 1280×800 eller 640×400 | ⬜ Mangler | |
-| Skærmbillede 2 | 1280×800 eller 640×400 | ⬜ Mangler | |
-| Skærmbillede 3 | 1280×800 eller 640×400 | ⬜ Mangler | |
-| Lille promoveringsflise (anbefalet) | 440×280 | ⬜ Mangler | |
+| Skærmbillede 1 | 1280×800 | ✅ Klar | `butik/skaermbillede-1-blokeringsliste.png` – blokeret af skolens liste |
+| Skærmbillede 2 | 1280×800 | ✅ Klar | `butik/skaermbillede-2-spil-detektion.png` – blokeret af spil-detektionen |
+| Skærmbillede 3 | 1280×800 | ✅ Klar | `butik/skaermbillede-3-spil-i-iframe.png` – spil i en iframe på en klasseside, resten af siden står |
+| Lille promoveringsflise (anbefalet) | 440×280 | ✅ Klar | `butik/promo-440x280.png` |
 
-### Forslag til skærmbilleder
-
-1. Blokeringssiden med forklaringen på, hvorfor en side er blokeret.
-2. En Google-søgning uden AI-oversigt.
-3. LetSpær-ikonet med popuppen i fejlsøgningstilstand (kun hvis piloten nævnes i beskrivelsen).
-
-Brug testsider, ikke rigtige elevers skærme, og undgå navne, e-mailadresser og faner, der afslører noget om en person.
+Skærmbillederne er lavet med LetSpærs rigtige blokeringsside og en efterlignet klasseside uden rigtige personer eller elevdata.
 
 ## Begrundelse for rettigheder **[engelsk]**
 
@@ -85,7 +79,6 @@ Svarene her skal stemme med privatlivspolitikken (`Privacy`) og med det, koden f
 | Hver side, eleven åbner | Adresse og sideindhold analyseres for spilsignaler | Nej | – |
 | Lister hentes | Ingen brugerdata. Almindelig forespørgsel efter CSV-filer | Kun forespørgslen | Den adresse, administratoren angiver (i dag Google Sheets) |
 | Side blokeres, ekstern blokeringsside (`blockedPageMode: external`) | Den blokerede sides værtsnavn | Ja | Skolens egen blokeringsside |
-| Fejlmelding i pilot (`debugLogging: enabled`), når brugeren selv trykker "Send fejlmelding" | Sidens adresse uden parametre, status, point, signaler, version, tilstand, tidspunkt | Ja | Skolens Google Formular (`reportFormUrl`) |
 | Gemt på enheden | Blokeringsregler, listen over undervisningstjenester, tidspunkt for sidste opdatering | Nej | – |
 
 ### Udfyldelse af formularen om dataforbrug
@@ -100,11 +93,11 @@ Svarene her skal stemme med privatlivspolitikken (`Privacy`) og med det, koden f
 | Login-oplysninger | Nej | – | – | – |
 | Personlig kommunikation | Nej | – | – | – |
 | Placering | Nej | – | – | – |
-| Webhistorik | Ja | Kun værtsnavn/adresse ved ekstern blokeringsside eller fejlmelding | Vise årsag til blokering; fejlsøgning | Nej |
+| Webhistorik | Ja | Kun værtsnavn ved ekstern blokeringsside | Vise årsag til blokering | Nej |
 | Brugeraktivitet | Nej | – | – | – |
-| Webstedsindhold | Ja | Kun signaler i en fejlmelding, brugeren selv sender | Genkende spilsider; fejlsøgning | Nej |
+| Webstedsindhold | Se note | Nej – analyseres kun på enheden | Genkende spilsider | Nej |
 
-**Note:** Det er ikke entydigt, om analyse, der *kun* foregår på enheden, tæller som "indsamling" i Chrome Web Stores forstand. Udkastet vælger den forsigtige løsning og angiver Webhistorik og Webstedsindhold. Det er bedre at angive for meget end at blive afvist for en uoverensstemmelse. **[bekræft]**
+**Note:** Sideindhold analyseres kun på enheden og forlader den aldrig. Det er ikke entydigt, om analyse, der *kun* foregår på enheden, tæller som "indsamling" i Chrome Web Stores forstand. Den forsigtige løsning er at angive Webstedsindhold som indsamlet uden at blive sendt fra enheden. Webhistorik sendes kun, når skolen bruger sin egen eksterne blokeringsside, og da kun værtsnavnet. Opdatér svarene i udviklerkonsollen, så de matcher. **[bekræft]**
 
 ### Certificering
 - [x] Data sælges ikke til tredjepart
@@ -117,7 +110,7 @@ Svarene her skal stemme med privatlivspolitikken (`Privacy`) og med det, koden f
 
 ## Distribution
 
-**Synlighed:** **[bekræft]**
+**Synlighed:** Ikke opført (Unlisted) i Danmark, Norge, Sverige og Finland.
 - *Privat* – kun jeres eget Google Workspace-domæne kan installere den.
 - *Ikke opført (Unlisted)* – kan installeres af alle med linket, fx andre kommuner, men vises ikke i søgninger.
 - *Offentlig* – kan findes af alle.
@@ -134,6 +127,8 @@ Skal andre kommuner kunne installere selve udvidelsen og ikke kun bruge jeres li
 
 | Version | Dato | Ændringer | Status |
 |---|---|---|---|
+| 1.15 | **[bekræft]** | Produktionsversion. Indeholder 1.14. Funktionen til fejlmeldinger er fjernet; intet sendes fra enheden ud over værtsnavnet til en ekstern blokeringsside. Spilportaler på gitlab.io, cloudfront.net og S3 lukkes helt. Analysen belaster elevernes maskiner mindre: siden analyseres kun igen, når den har ændret sig. Nyt forsøg ved fejlet hentning og nedre grænse for updateInterval. Blokeringslisten gælder også gennem Google Oversæt. Ny spil-detektion med indhold, teknik og fem regler (erstatter pointgrænsen). Ny genkendelse af web-proxyer (proxyDetectionMode) | Test på én skole (separat testudgivelse) |
+| 1.14 | **[bekræft]** | Søgeresultatsider analyseres ikke af spil-detektionen. Luanti og Minetest genkendes. Eksempel-JSON med sikre standardværdier | Udkast |
 | 1.13 | **[bekræft]** | AI-filteret skjuler ikke længere almindelige søgeresultater; regler pr. søgemaskine; nordiske sprog; Googles AI-tilstand via /ai og /aimode omdirigeres. Ny værdi aiBlockMode "strict" viser alle Google-søgninger i Web-visningen. Blokeringslisten har altid forrang | Udkast |
 | 1.12 | **[bekræft]** | Blokeringslisten gælder også indlejret indhold (iframes) | Udkast |
 | 1.11 | **[bekræft]** | Adresser med ? eller # i listerne springes over i stedet for at blive gjort bredere. Ny politik refreshNow tvinger enhederne til at hente listerne. Politikændringer hentes spredt over 30–90 sekunder | Udkast |

@@ -87,57 +87,6 @@
             margin: 0 0 4px;
         }
 
-        .debug-actions {
-            display: flex;
-            gap: 8px;
-            flex-wrap: wrap;
-        }
-
-        .debug-actions a,
-        .debug-actions button {
-            flex: 1;
-            min-width: 140px;
-            padding: 8px 10px;
-            border-radius: 6px;
-            border: 1px solid #334155;
-            background: transparent;
-            color: #f8fafc;
-            font: inherit;
-            font-weight: 600;
-            text-align: center;
-            text-decoration: none;
-            cursor: pointer;
-        }
-
-        .debug-actions .primary {
-            background: #38bdf8;
-            border-color: #38bdf8;
-            color: #0f172a;
-        }
-
-        .debug-actions a[hidden],
-        .debug-panel textarea[hidden] { display: none; }
-
-        .debug-panel textarea {
-            width: 100%;
-            height: 120px;
-            margin-top: 8px;
-            box-sizing: border-box;
-            background: #0f172a;
-            color: #cbd5e1;
-            border: 1px solid #334155;
-            border-radius: 6px;
-            font-family: inherit;
-            font-size: 12px;
-            line-height: 1.4;
-        }
-
-        .debug-note {
-            margin: 8px 0 0;
-            font-size: 12px;
-            color: #64748b;
-        }
-
         .divider {
             height: 1px;
             background-color: #334155;
@@ -170,12 +119,6 @@
         <div id="debugPanel" class="debug-panel" hidden>
             <p class="debug-score" id="debugScore"></p>
             <ul id="debugSignals"></ul>
-            <div class="debug-actions">
-                <a id="debugSend" class="primary" target="_blank" rel="noopener" hidden>Send fejlmelding</a>
-                <button id="debugCopy" type="button">Kopiér tekst</button>
-            </div>
-            <textarea id="debugText" readonly hidden></textarea>
-            <p class="debug-note" id="debugNote"></p>
         </div>
 
         <div class="divider"></div>
@@ -185,6 +128,7 @@
         </div>
     </div>
 
+    <script src="education-list.js"></script>
     <script src="debug.js"></script>
     <script src="report.js"></script>
     <script src="blocked.js"></script>

@@ -2,7 +2,16 @@
 (function() {
     const params = new URLSearchParams(window.location.search);
     const reason = params.get('reason');
-    const domain = params.get('domain') || params.get('url') || '';
+    let domain = params.get('domain') || params.get('url') || '';
+    // Blokeret gennem Google Oversæt: vis den oprindelige adresse, fx "poki.com (via Google Oversæt)"
+    if (params.get('via') === 'translate' && domain) {
+        const slash = domain.indexOf('/');
+        const host = slash === -1 ? domain : domain.slice(0, slash);
+        const original = letspaerDecodeTranslateHost(host);
+        domain = (original ? original.replace(/^www\./, '') + (slash === -1 ? '' : domain.slice(slash)) : domain) + ' via Google Oversæt';
+    } else if (params.get('via') === 'translate') {
+        domain = 'via Google Oversæt';
+    }
 
     const reasonContainer = document.getElementById('reasonContainer');
     const reasonText = document.getElementById('reasonText');
@@ -16,7 +25,10 @@
         consoleMsg = `[LetSpær] Siden er blokeret pga. match på den centrale CSV-blokeringsliste${target}.`;
     } else if (reason === 'heuristic_game' || reason === 'game') {
         message = `Automatisk spil-detektion: Mistænkeligt spilindhold opdaget på siden.`;
-        consoleMsg = `[LetSpær] Siden er blokeret af den heuristiske spil-scanner (score >= 5).`;
+        consoleMsg = `[LetSpær] Siden er blokeret af spil-detektionen.`;
+    } else if (reason === 'proxy') {
+        message = `Proxy-tjeneste, der bruges til at komme uden om skolens filter.`;
+        consoleMsg = `[LetSpær] Siden er blokeret af proxy-detektionen.`;
     } else if (reason === 'iframe_game') {
         message = `Spil-detektion i indlejret ramme (iframe).`;
         consoleMsg = `[LetSpær] Indlejret iframe blokeret pga. spilindhold.`;
@@ -39,63 +51,23 @@
 })();
 
 // =================================================
-// FEJLSØGNING: Point, signaler og "Send" (kun når debugLogging er slået til)
+// FEJLSØGNING: Point og signaler (kun når debugLogging er slået til)
 // =================================================
 (async function debugPanel() {
     const debug = await LetSpaerLog.ready();
     if (!debug) return;
 
-    const config = await new Promise((resolve) => {
-        chrome.storage.managed.get(['sheetMode', 'reportFormUrl'], (data) => {
-            resolve(chrome.runtime.lastError ? {} : (data || {}));
-        });
-    });
-
     const info = letspaerInfoFromBlockedUrl(window.location.href);
-    info.version = chrome.runtime.getManifest().version;
-    info.mode = { daily: 'daglig', exam: 'prøve' }[config.sheetMode] || 'daglig';
-    const report = letspaerBuildReport(info);
-
-    const panel = document.getElementById('debugPanel');
     const scoreEl = document.getElementById('debugScore');
     const signalsEl = document.getElementById('debugSignals');
-    const sendEl = document.getElementById('debugSend');
-    const copyEl = document.getElementById('debugCopy');
-    const textEl = document.getElementById('debugText');
-    const noteEl = document.getElementById('debugNote');
 
     scoreEl.textContent = typeof info.score === 'number'
-        ? `${info.score} point (grænse ${LETSPAER_GAME_THRESHOLD})`
+        ? `${info.score} point`
         : letspaerStatusText(info.status);
     (info.signals || []).forEach((signal) => {
         const li = document.createElement('li');
         li.textContent = signal;
         signalsEl.appendChild(li);
     });
-
-    const formUrl = letspaerFormUrl(config.reportFormUrl, report.fields);
-    if (formUrl) {
-        sendEl.href = formUrl;
-        sendEl.hidden = false;
-    } else {
-        copyEl.classList.add('primary');
-    }
-
-    // I en iframe kan udklipsholderen være spærret af den omgivende side.
-    // Så vises teksten i stedet, så den kan markeres og kopieres manuelt.
-    copyEl.addEventListener('click', async () => {
-        try {
-            await navigator.clipboard.writeText(report.text);
-            copyEl.textContent = 'Kopieret';
-        } catch (e) {
-            textEl.value = report.text;
-            textEl.hidden = false;
-            textEl.select();
-            copyEl.textContent = 'Markér og kopiér teksten';
-        }
-    });
-
-    noteEl.textContent = 'Kun sidens adresse uden parametre, point og signaler sendes – intet om dig.';
-    panel.hidden = false;
+    document.getElementById('debugPanel').hidden = false;
 })();
-

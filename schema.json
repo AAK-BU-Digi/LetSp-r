@@ -31,7 +31,7 @@
     },
     "updateInterval": {
       "type": "integer",
-      "description": "Opdateringsinterval i millisekunder."
+      "description": "Opdateringsinterval i millisekunder. Mindste værdi er 300000 (5 minutter); lavere værdier hæves automatisk. Fejler hentningen, prøver LetSpær igen efter 2, 5, 10 og 20 minutter."
     },
     "aiBlockMode": {
       "type": "string",
@@ -52,11 +52,7 @@
         "enabled",
         "disabled"
       ],
-      "description": "Fejlsøgning til pilotforløb. 'enabled' slår logning i konsollen til, viser point og signaler på blokeringssiden og lader brugeren sende sidens pointscore via LetSpær-ikonet. Standard er 'disabled'."
-    },
-    "reportFormUrl": {
-      "type": "string",
-      "description": "Forudfyldt Google Formular-link med pladsholdere ({domain}, {url}, {status}, {score}, {signals}, {version}, {mode}, {time}, {details}). Bruges kun når debugLogging er 'enabled'."
+      "description": "Fejlsøgning. 'enabled' slår logning i konsollen til, viser point og signaler på blokeringssiden og viser den aktuelle sides point og signaler via LetSpær-ikonet. Intet sendes nogen steder hen. Standard er 'disabled'."
     },
     "gameDetectionMode": {
       "type": "string",
@@ -65,7 +61,16 @@
         "log",
         "off"
       ],
-      "description": "Automatisk spil-detektion. 'block' (standard) blokerer sider over grænsen. 'log' analyserer uden at blokere; med debugLogging viser LetSpær-ikonet 'Ville være blokeret'. 'off' slår analysen helt fra. Ændringer slår igennem på åbne sider uden ny version."
+      "description": "Automatisk spil-detektion. 'block' (standard) blokerer sider, der opfylder en af spilreglerne. 'log' analyserer uden at blokere; med debugLogging viser LetSpær-ikonet 'Ville være blokeret'. 'off' slår analysen helt fra. Ændringer slår igennem på åbne sider uden ny version."
+    },
+    "proxyDetectionMode": {
+      "type": "string",
+      "enum": [
+        "block",
+        "log",
+        "off"
+      ],
+      "description": "Detektion af web-proxyer (Ultraviolet, Scramjet, Bare-Mux), der bruges til at komme uden om filteret. 'block' (standard) lukker fanen. 'log' registrerer uden at blokere. 'off' slår detektionen fra. Uafhængig af gameDetectionMode."
     },
     "refreshNow": {
       "type": "string",

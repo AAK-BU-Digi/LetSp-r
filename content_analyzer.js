@@ -1,22 +1,96 @@
 // Filnavn: content_analyzer.js
-// Kører i ISOLATED world - beskyttet mod manipulation fra hjemmesiden
-// letspaerIsEducationService kommer fra education-list.js og LetSpaerLog fra debug.js,
-// som begge indlæses før denne fil.
-
-const GAME_THRESHOLD = 5;
+// Kører i ISOLATED world - beskyttet mod manipulation fra hjemmesiden.
+// letspaerIsEducationService og letspaerDecodeTranslateHost kommer fra education-list.js og
+// LetSpaerLog fra debug.js, som begge indlæses før denne fil.
+//
+// To detektorer:
+//  - Spil-detektionen (gameDetectionMode) vurderer, om siden er et spil eller en spilportal.
+//  - Proxy-detektionen (proxyDetectionMode) genkender proxy-programmer, der bruges til at
+//    komme uden om skolens filter (Ultraviolet, Scramjet og lignende).
+//
+// SPIL-DETEKTIONEN deler signalerne i to slags:
+//  - INDHOLD: siden handler om spil (spilnavne, spilord, SEO-fraser, spilkataloger).
+//  - TEKNIK:  der kører et spil (spilmotor, stort lærred, låst mus, spildistributører).
+// En side blokeres efter en af disse regler:
+//  1. Et afgørende signal ("unblocked games", sløring som "g4mes", forklædt fane, emulator,
+//     spildistributørens SDK).
+//  2. Indhold og teknik: mindst 3 point af hver.
+//  3. Et spil kører: spilmotor eller låst mus sammen med et stort lærred.
+//  4. Spilportal: SEO-spilfrase sammen med et spilkatalog, eller et stort spilkatalog alene.
+// Indhold alene (en anmeldelse, en nyhed om et spil) eller teknik alene (en simulering, en
+// graf) blokerer ikke.
 
 let hasBlocked = false;
 let scannerEnabled = false; // Sættes først, når listen over undervisningstjenester er tjekket
 let scanningStarted = false;
-let isEducationService = false;
-// gameDetectionMode fra Admin-konsollen: 'block' (standard), 'log' (analyser uden at blokere) eller 'off'
-let detectionMode = 'block';
-let detectedPureGameEngine = false;
-let detectedMediaLib = false;
+let isExempt = false;       // Undervisningstjeneste eller søgeresultatside: analyseres ikke
+// Fra Admin-konsollen: 'block' (standard), 'log' (analyser uden at blokere) eller 'off'
+let gameMode = 'block';
+let proxyMode = 'block';
+let pointerLocked = false;  // Siden har låst musen (typisk et spil i førsteperson)
+
+// Fund fra content_analyzer_main.js, som kan se sidens egne JavaScript-variabler
+const probe = { engines: new Set(), mediaLibs: new Set(), distributors: new Set(), emulators: new Set(), proxies: new Set() };
 
 // Seneste resultat for denne ramme. Ligger kun i hukommelsen og gemmes ingen steder;
 // det udleveres kun til LetSpær-popuppen, når debugLogging er slået til.
 let diagnostics = { status: 'pending', score: undefined, signals: [] };
+
+// =================================================
+// BEGRÆNSNING AF BELASTNINGEN
+// =================================================
+// Siden analyseres kun igen, hvis den har ændret sig siden sidste analyse, og flere kald tæt
+// på hinanden samles til én analyse, når browseren har tid.
+let domChanged = true;
+let lastScanSignature = '';
+let scanQueued = false;
+
+function scheduleScan() {
+  if (scanQueued || !scannerEnabled || hasBlocked) return;
+  scanQueued = true;
+  const run = () => {
+    scanQueued = false;
+    runFastScanners();
+  };
+  if (typeof requestIdleCallback === 'function') {
+    requestIdleCallback(run, { timeout: 1000 });
+  } else {
+    setTimeout(run, 0);
+  }
+}
+
+function probeKey() {
+  return [...probe.engines, ...probe.mediaLibs, ...probe.distributors, ...probe.emulators, ...probe.proxies].join(',');
+}
+
+function startChangeTracking() {
+  try {
+    new MutationObserver(() => { domChanged = true; })
+      .observe(document.documentElement, { childList: true, subtree: true, characterData: true });
+  } catch (e) {
+    domChanged = true;
+  }
+
+  // Sider, der skifter indhold uden at indlæse en ny side (fx en spilportal, der åbner et spil),
+  // opdages ved, at adressen, titlen eller antallet af lærreder ændrer sig. Tjekket er billigt.
+  const canvases = document.getElementsByTagName('canvas');
+  let last = '';
+  setInterval(() => {
+    if (!scannerEnabled || hasBlocked) return;
+    const now = `${location.href}|${document.title}|${canvases.length}`;
+    if (now !== last) {
+      last = now;
+      scheduleScan();
+    }
+  }, 2000);
+
+  document.addEventListener('pointerlockchange', () => {
+    if (document.pointerLockElement) {
+      pointerLocked = true;
+      scheduleScan();
+    }
+  });
+}
 
 function safePageUrl() {
   if (location.protocol === 'http:' || location.protocol === 'https:') {
@@ -25,28 +99,29 @@ function safePageUrl() {
   return location.protocol.replace(':', '');
 }
 
-// Lyt efter signaler fra content_analyzer_main.js (kun opgradering til true er mulig)
+// Signaler fra content_analyzer_main.js (kan kun tilføje fund, ikke fjerne dem)
 document.addEventListener('LetSpaerMainProbe', (e) => {
-  if (e.detail?.hasPureGameEngine) detectedPureGameEngine = true;
-  if (e.detail?.hasMediaLib) detectedMediaLib = true;
-  if (scannerEnabled) runFastScanners();
+  const d = e.detail || {};
+  for (const key of Object.keys(probe)) {
+    (Array.isArray(d[key]) ? d[key] : []).forEach(v => probe[key].add(String(v).slice(0, 40)));
+  }
+  scheduleScan();
 });
 
 function reportViolation(reason, score, signals) {
-  if (reason !== 'game' || hasBlocked) return;
+  if (hasBlocked) return;
   hasBlocked = true;
   try {
     chrome.runtime.sendMessage(
       { action: 'violationDetected', reason, score, signals, page: safePageUrl() },
       (response) => {
         if (chrome.runtime.lastError) return;
-        // Undtaget fordi fanen eller rammen er en undervisningstjeneste
         if (response && response.action === 'ignore') {
           diagnostics.status = 'ignored_education';
+          hasBlocked = false;
         }
-        // Hvis dette er en iframe på en almindelig side, erstatter vi kun selve iframen
+        // En iframe på en almindelig side: kun selve iframen erstattes
         if (response && response.action === 'blockFrameOnly' && response.redirectUrl) {
-          LetSpaerLog.warn('[LetSpær:Content] Modtog blockFrameOnly fra background.js – omdirigerer denne iframe til blocked.html');
           window.location.replace(response.redirectUrl);
         }
       }
@@ -56,15 +131,21 @@ function reportViolation(reason, score, signals) {
   }
 }
 
-// Matcher kun hele ord/fraser, så fx "friv" ikke matcher "frivillig" og "io games" ikke matcher "studio games".
-// Bruger Unicode-bogstaver (æ, ø, å tæller som bogstaver) og virker også for termer med tegnsætning ("1v1.lol").
+// =================================================
+// HJÆLPEFUNKTIONER
+// =================================================
+
+// Matcher kun hele ord/fraser, så fx "friv" ikke matcher "frivillig" og "io games" ikke matcher
+// "studio games". Æ, ø og å tæller som bogstaver.
 const termRegexCache = new Map();
+function escapeRegex(text) {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
 function containsWholeWord(text, term) {
   if (!text) return false;
   let regex = termRegexCache.get(term);
   if (!regex) {
-    const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    regex = new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, 'iu');
+    regex = new RegExp(`(?<![\\p{L}\\p{N}])${escapeRegex(term)}(?![\\p{L}\\p{N}])`, 'iu');
     termRegexCache.set(term, regex);
   }
   return regex.test(text);
@@ -79,200 +160,341 @@ function urlAsText(url) {
   return decoded.toLowerCase().replace(/[-_+./?=&#:]+/g, ' ');
 }
 
+// =================================================
+// SIGNALER
+// =================================================
+
+// Kendte browserspil, hvis navne næsten kun bruges om spillet. Bruges til spilnavne i titler og
+// adresser og til at genkende spilkataloger. Almindelige ord og klassiske brætspil (solitaire,
+// skak, sudoku, mahjong), som også findes på nyhedssider og i undervisningen, er udeladt.
+const GAME_NAMES = [
+  'retro bowl', '1v1.lol', 'drift hunters', 'cookie clicker', 'subway surfers', 'flappy bird', 'crossy road',
+  'fnaf', "five nights at freddy's", 'geometry dash', 'moto x3m', 'happy wheels', 'basketball stars',
+  'shell shockers', 'krunker', 'eaglercraft', 'temple run', 'fireboy and watergirl', 'bad ice cream',
+  'stickman hook', 'tunnel rush', 'smash karts', 'paper.io', 'slither.io', 'agar.io', 'diep.io', 'venge.io',
+  'ev.io', 'bloxd.io', 'zombs royale', 'surviv.io', 'kour.io', 'stumble guys', 'bitlife', 'cut the rope',
+  'fruit ninja', 'angry birds', 'bloons td', 'bloons tower defense', "papa's pizzeria", "papa's burgeria",
+  "papa's freezeria", 'vex 3', 'vex 4', 'vex 5', 'vex 6', 'vex 7', 'getaway shootout', 'rooftop snipers',
+  'monkey mart', 'ovo', 'polytrack', 'drive mad', 'eggy car', 'bob the robber', 'house of hazards',
+  'tank trouble', 'territorial.io', 'idle breakout', 'a dance of fire and ice', 'friday night funkin',
+  "baldi's basics", 'poppy playtime', 'hill climb racing', 'madalin stunt cars', 'bowmasters', 'stick merge',
+  "world's hardest game", 'learn to fly', 'burrito bison', 'duck life', 'cluster rush', 'bacon may die',
+  'jetpack joyride', 'doodle jump', 'tiny fishing', 'bubble shooter', 'snow rider', 'escape road',
+  'level devil', 'blumgi', 'gun mayhem', 'raft wars', 'build now gg', 'bloxorz', 'traffic racer',
+  'highway racer', 'football legends', 'basket random', 'volley random', 'boxing random', 'soccer random'
+];
+// Navne, der også er almindelige ord eller undervisningsemner ("slope" i matematik, "snake" i
+// programmering, "minecraft" i Minecraft Education). De tæller kun i titlen sammen med et spilord,
+// der står uden for navnet, eller i domænet – aldrig alene i stien eller i et katalog.
+const AMBIGUOUS_GAME_NAMES = ['slope', 'tetris', 'snake game', '2048', 'run 3', 'minecraft', 'luanti', 'minetest', 'pac-man', 'pacman'];
+const GAME_WORDS = ['game', 'games', 'spil', 'spel', 'play', 'unblocked'];
+const GAME_NAMES_SOURCE = `(?<![\\p{L}\\p{N}])(${GAME_NAMES.map(escapeRegex).join('|')})(?![\\p{L}\\p{N}])`;
+const GAME_NAMES_REGEX = new RegExp(GAME_NAMES_SOURCE, 'giu');   // Til at finde alle navne i et katalog
+const GAME_NAMES_TEST = new RegExp(GAME_NAMES_SOURCE, 'iu');     // Til at tjekke én tekst
+
+// Afgørende: ord og navne, der stort set kun bruges af sider, der skal omgå skolens filter
+const OBFUSCATED_WORDS = ['g4mes', 'gam3s', 'g4m3s', 'gmes', 'g mes', 'unbl0cked', 'unbl cked', 'unblocke', 'pr0xy', 'pr xy', 'g4me'];
+const UNBLOCKED_BRANDS = ['classroom 6x', 'games 66', 'games 67', 'games 76', 'games 77', 'games 99', 'games 911',
+  'tyrone\'s unblocked', 'unblocked 66', 'unblocked 76', 'unblocked 77', 'ubg 66', 'ubg 76', 'ubg 100'];
+
+// Indhold: SEO-fraser, som spilportaler skriver til søgemaskinerne. Generiske fraser som
+// "free online games" bruges også af fx nyhedsportaler med en spilsektion, så de tæller som
+// indhold og blokerer kun sammen med et spilkatalog eller et kørende spil.
+const SEO_PHRASES = ['free online games', 'play now for free', 'addicting games', 'io games', 'best free games',
+  'y8 games', 'y9 games', 'spil gratis onlinespil', 'gratis onlinespil', 'play game online', 'play free games',
+  'browser games', 'html5 games', 'online games for free', 'gratis spil', 'free games'];
+const BEHAVIOR_WORDS = ['wasd', 'press spacebar', 'play fullscreen', 'click to play', 'tap to start',
+  'press enter to start', 'left click to shoot'];
+
+// Teknik: spilmotorer (scriptnavne – sidens egne variabler aflæses af content_analyzer_main.js)
+const ENGINE_SCRIPTS = { 'unity.loader.js': 'Unity', 'unityloader': 'Unity', 'unityweb': 'Unity',
+  'phaser.min.js': 'Phaser', 'phaser.js': 'Phaser', 'c2runtime': 'Construct', 'c3runtime': 'Construct',
+  'gdjs': 'GDevelop', 'pico-8': 'PICO-8', 'pico8': 'PICO-8', 'gamemaker': 'GameMaker', 'playcanvas': 'PlayCanvas',
+  'ruffle.js': 'Ruffle (Flash)', 'ruffle/': 'Ruffle (Flash)', 'cocos2d': 'Cocos' };
+// Spildistributører: deres SDK findes kun i spil
+const DISTRIBUTOR_SCRIPTS = { 'gamedistribution.com': 'GameDistribution', 'gamemonetize.com': 'GameMonetize',
+  'gamepix.com': 'GamePix', 'poki-sdk': 'Poki', 'game-cdn.poki.com': 'Poki', 'crazygames-sdk': 'CrazyGames',
+  'sdk.crazygames.com': 'CrazyGames', 'famobi.com': 'Famobi', 'gamezop.com': 'Gamezop', 'y8.com/api': 'Y8' };
+const EMULATOR_SCRIPTS = { 'emulatorjs': 'EmulatorJS', 'cdn.emulatorjs.org': 'EmulatorJS', 'nostalgist': 'Nostalgist',
+  'jsnes': 'JSNES', 'webretro': 'webretro' };
+const MEDIA_SCRIPTS = { 'pixi.min.js': 'PixiJS', 'pixi.js': 'PixiJS', 'babylon': 'Babylon.js', 'three.min.js': 'three.js',
+  'three.module': 'three.js', 'emscripten': 'Emscripten' };
+
+// Forklædning: sider, der kalder sig Google Classroom el.l. og bruger Googles ikon for ikke at
+// skille sig ud i fanebjælken
+const CLOAK_TITLES = ['google classroom', 'classroom', 'google drive', 'my drive - google drive', 'min drev - google drev',
+  'google docs', 'google dokumenter', 'google', 'google search', 'google søgning', 'new tab', 'ny fane', 'home',
+  'canvas', 'clever | portal', 'dashboard'];
+const GOOGLE_HOST = /(^|\.)(google\.[a-z.]+|gstatic\.com|googleusercontent\.com|ggpht\.com|googleapis\.com)$/;
+
+function hostOf(url) {
+  try {
+    return new URL(url, location.href).hostname.toLowerCase();
+  } catch (e) {
+    return '';
+  }
+}
+
+function matchScripts(scriptSrcs, table) {
+  const found = new Set();
+  for (const [needle, name] of Object.entries(table)) {
+    if (scriptSrcs.some(src => src.includes(needle))) found.add(name);
+  }
+  return found;
+}
+
+// Synligt lærred, embed eller object, der fylder mindst 30 % af rammen (et spil fylder typisk
+// meget; grafer og illustrationer i en tekst gør sjældent)
+function largeCanvasInfo() {
+  const vw = window.innerWidth || 1;
+  const vh = window.innerHeight || 1;
+  let any = false;
+  let largest = 0;
+  for (const el of document.querySelectorAll('canvas, embed, object')) {
+    any = true;
+    const r = el.getBoundingClientRect();
+    if (r.width < 300 || r.height < 200) continue;
+    const w = Math.min(r.right, vw) - Math.max(r.left, 0);
+    const h = Math.min(r.bottom, vh) - Math.max(r.top, 0);
+    if (w <= 0 || h <= 0) continue;
+    largest = Math.max(largest, (w * h) / (vw * vh));
+  }
+  return { any, large: largest >= 0.3, share: Math.round(largest * 100) };
+}
+
+// Spilkatalog: kendte spilnavne i links og billedtekster, eller mange links til spilsider
+function catalogInfo() {
+  const names = new Set();
+  const gameLinks = new Set();
+  const parts = [];
+  const links = document.querySelectorAll('a[href]');
+  const max = Math.min(links.length, 800);
+  for (let i = 0; i < max; i++) {
+    const a = links[i];
+    parts.push((a.textContent || '').slice(0, 80), a.getAttribute('title') || '');
+    const img = a.querySelector('img[alt]');
+    if (img) parts.push(img.getAttribute('alt'));
+    let path = '';
+    try {
+      const u = new URL(a.href);
+      path = u.pathname.toLowerCase();
+      // Stien som tekst, så /games/retro-bowl også tæller som "retro bowl"
+      parts.push(path.replace(/[-_/]+/g, ' '));
+    } catch (e) {}
+    if (/\/(?:games?|spil|spel|play|g)\/[^/?#]{3,}/.test(path)) gameLinks.add(path);
+  }
+  const text = parts.join(' | ').toLowerCase();
+  for (const m of text.matchAll(GAME_NAMES_REGEX)) names.add(m[1].toLowerCase());
+  return { names: [...names], gameLinks: gameLinks.size };
+}
+
+// =================================================
+// SPIL-DETEKTIONEN
+// =================================================
+function analyzeGame() {
+  const content = [];
+  const technical = [];
+  const decisive = [];
+  const add = (list, label, points) => list.push({ label, points });
+
+  const title = (document.title || '').toLowerCase();
+  const url = location.href.toLowerCase();
+  const urlText = urlAsText(location.href);
+  const hostname = location.hostname.toLowerCase();
+  const metaDesc = (document.querySelector('meta[name="description"]')?.content || '').toLowerCase();
+  const metaKeywords = (document.querySelector('meta[name="keywords"]')?.content || '').toLowerCase();
+  const seoText = `${title} | ${metaDesc} | ${metaKeywords}`;
+  const scriptSrcs = Array.from(document.querySelectorAll('script[src]'), s => s.src.toLowerCase());
+
+  // ---------- Afgørende
+  const hasGameWord = (text) => GAME_WORDS.some(w => containsWholeWord(text, w));
+  for (const text of [title, metaDesc, urlText]) {
+    if (/(?<![\p{L}\p{N}])unbl[o0]cked(?![\p{L}\p{N}])/iu.test(text) &&
+        (hasGameWord(text.replace(/unbl[o0]cked/giu, ' ')) || GAME_NAMES_TEST.test(text))) {
+      add(decisive, '"Unblocked" og spilord', 0);
+      break;
+    }
+  }
+  const obfuscated = OBFUSCATED_WORDS.find(w => containsWholeWord(seoText, w) || containsWholeWord(urlText, w));
+  if (obfuscated) add(decisive, `Sløret ord: "${obfuscated}"`, 0);
+  if (!obfuscated && hostname === 'sites.google.com') {
+    // Google Sites-portaler skjuler ordene i menuen
+    const menu = Array.from(document.querySelectorAll('a'), a => (a.textContent || '').toLowerCase()).join(' | ');
+    const hit = OBFUSCATED_WORDS.find(w => containsWholeWord(menu, w));
+    if (hit) add(decisive, `Sløret ord i menuen: "${hit}"`, 0);
+  }
+  const brand = UNBLOCKED_BRANDS.find(b => containsWholeWord(seoText, b) || containsWholeWord(urlText, b));
+  if (brand) add(decisive, `Kendt omgåelsesportal: "${brand}"`, 0);
+  if (containsWholeWord(title, 'friv') || containsWholeWord(metaDesc, 'friv') || containsWholeWord(metaKeywords, 'friv')) {
+    add(decisive, 'Friv', 0);
+  }
+  if (CLOAK_TITLES.includes(title.trim()) && !GOOGLE_HOST.test(hostname)) {
+    const icons = Array.from(document.querySelectorAll('link[rel~="icon"], link[rel="shortcut icon"]'), l => l.href);
+    if (icons.some(href => GOOGLE_HOST.test(hostOf(href)))) {
+      add(decisive, `Forklædt fane: kalder sig "${document.title}" med Googles ikon`, 0);
+    }
+  }
+
+  // ---------- Indhold
+  for (const name of GAME_NAMES) {
+    if (containsWholeWord(title, name)) add(content, `Spilnavn i titel: "${name}"`, 4);
+    else if (url.includes(name.replace(/\s+/g, '')) || containsWholeWord(urlText, name)) add(content, `Spilnavn i adresse: "${name}"`, 3);
+  }
+  for (const name of AMBIGUOUS_GAME_NAMES) {
+    const titleWithoutName = title.split(name).join(' ');
+    if (containsWholeWord(title, name) && hasGameWord(titleWithoutName)) add(content, `Spilnavn i titel sammen med spilord: "${name}"`, 4);
+    else if (hostname.includes(name.replace(/\s+/g, ''))) add(content, `Spilnavn i domæne: "${name}"`, 3);
+  }
+  const seoHits = SEO_PHRASES.filter(p => containsWholeWord(seoText, p))
+    .filter((p, _, all) => !all.some(q => q !== p && q.includes(p)));   // "gratis onlinespil" tæller ikke oven i "spil gratis onlinespil"
+  seoHits.slice(0, 2).forEach(p => add(content, `SEO-spilfrase: "${p}"`, 4));
+  if (containsWholeWord(metaKeywords, 'game') && containsWholeWord(metaKeywords, 'play') && containsWholeWord(metaKeywords, 'online')) {
+    add(content, 'Spilord i meta keywords', 3);
+  }
+  if (/(^|\.)(github\.io|gitlab\.io|netlify\.app|vercel\.app|pages\.dev)$/.test(hostname)) {
+    const words = ['game', 'games', 'play', 'arcade', 'emulator'].filter(w => containsWholeWord(title, w) || containsWholeWord(urlText, w));
+    if (words.length) add(content, `Spilord på gratis hotel: ${words.map(w => `"${w}"`).join(', ')}`, 2);
+  }
+  if (hostname === 'sites.google.com' && document.querySelectorAll('iframe').length > 5) {
+    add(content, 'Google Sites med mange indlejrede sider', 3);
+  }
+
+  const catalog = catalogInfo();
+  const catalogFound = catalog.names.length >= 5 || catalog.gameLinks >= 15;
+  if (catalog.names.length >= 5) add(content, `Spilkatalog: ${catalog.names.length} kendte spil (${catalog.names.slice(0, 4).join(', ')} …)`, 6);
+  else if (catalog.gameLinks >= 15) add(content, `Spilkatalog: ${catalog.gameLinks} links til spilsider`, 4);
+
+  // Styringsinstrukser læses i sidens tekst (dyrt), så kun når siden ellers har et spilsignal
+  if (content.length || decisive.length || probe.engines.size || document.querySelector('canvas')) {
+    const pageText = (document.body ? document.body.innerText.slice(0, 15000) : '').toLowerCase();
+    BEHAVIOR_WORDS.filter(w => containsWholeWord(pageText, w)).slice(0, 2)
+      .forEach(w => add(content, `Styringsinstruks: "${w}"`, 2));
+  }
+
+  // ---------- Teknik (hver slags tælles én gang, uanset hvor den er fundet)
+  const engines = new Set([...probe.engines, ...matchScripts(scriptSrcs, ENGINE_SCRIPTS)]);
+  if (document.getElementById('unity-canvas')) engines.add('Unity');
+  // Unity-spil indlæses fra Build/<navn>.loader.js
+  if (scriptSrcs.some(src => src.includes('/build/') && src.endsWith('.loader.js'))) engines.add('Unity');
+  if (document.querySelector('embed[src$=".swf" i], object[data$=".swf" i]')) engines.add('Flash');
+  const distributors = new Set([...probe.distributors, ...matchScripts(scriptSrcs, DISTRIBUTOR_SCRIPTS)]);
+  const emulators = new Set([...probe.emulators, ...matchScripts(scriptSrcs, EMULATOR_SCRIPTS)]);
+  const mediaLibs = new Set([...probe.mediaLibs, ...matchScripts(scriptSrcs, MEDIA_SCRIPTS)]);
+  const canvas = largeCanvasInfo();
+
+  if (engines.size) add(technical, `Spilmotor: ${[...engines].join(', ')}`, 6);
+  if (distributors.size) add(decisive, `Spildistributørens SDK: ${[...distributors].join(', ')}`, 0);
+  if (emulators.size) add(decisive, `Emulator til konsolspil: ${[...emulators].join(', ')}`, 0);
+  if (pointerLocked) add(technical, 'Siden har låst musen', 5);
+  if (canvas.large) add(technical, `Stort lærred (${canvas.share} % af rammen)`, 3);
+  else if (canvas.any) add(technical, 'Lærred eller indlejret objekt', 1);
+  if (mediaLibs.size && !engines.size) add(technical, `Grafikbibliotek: ${[...mediaLibs].join(', ')}`, 2);
+
+  // ---------- Vurdering
+  const sum = (list) => list.reduce((s, x) => s + x.points, 0);
+  const contentPoints = sum(content);
+  const technicalPoints = sum(technical);
+  const strongTechnical = engines.size > 0 || pointerLocked;
+  let rule = '';
+  if (decisive.length) rule = 'Afgørende signal';
+  else if (contentPoints >= 3 && technicalPoints >= 3) rule = 'Indhold og teknik';
+  else if (strongTechnical && canvas.large) rule = 'Et spil kører';
+  else if (catalogFound && seoHits.length) rule = 'Spilportal';
+  else if (catalog.names.length >= 10) rule = 'Stort spilkatalog';
+
+  const label = (prefix, x) => `[${prefix}] ${x.label}${x.points ? ` (+${x.points})` : ''}`;
+  return {
+    block: rule !== '',
+    rule,
+    content: contentPoints,
+    technical: technicalPoints,
+    signals: [...decisive.map(x => label('afgørende', x)), ...content.map(x => label('indhold', x)),
+              ...technical.map(x => label('teknik', x))]
+  };
+}
+
+// =================================================
+// PROXY-DETEKTIONEN
+// =================================================
+// Kendetegnene er efterprøvet mod kildekoden til Ultraviolet og Scramjet (november 2026).
+// Proxyerne indsætter deres egne scripts i hver side, de viser, og gemmer de oprindelige
+// adresser i attributter på siden. Ét kendetegn er nok.
+const PROXY_SCRIPTS = { 'uv.bundle.js': 'Ultraviolet', 'uv.handler.js': 'Ultraviolet', 'uv.client.js': 'Ultraviolet',
+  'uv.config.js': 'Ultraviolet', 'uv.sw.js': 'Ultraviolet', '/scramjet/scramjet': 'Scramjet', 'scramjet.all.js': 'Scramjet',
+  'scramjet.bundle.js': 'Scramjet', 'scramjet.client.js': 'Scramjet', 'scramjet.sync.js': 'Scramjet',
+  'scramjet.wasm': 'Scramjet', 'scramjet.controller': 'Scramjet', 'baremux/': 'Bare-Mux', 'bare-mux': 'Bare-Mux' };
+const PROXY_ELEMENTS = [
+  ['script[__uv-script]', 'Ultraviolet'],
+  ['[__uv-attr-src], [__uv-attr-href], [__uv-attr-action]', 'Ultraviolet'],
+  ['script[scramjet-injected]', 'Scramjet'],
+  ['[scramjet-attr-src], [scramjet-attr-href], [scramjet-attr-action]', 'Scramjet']
+];
+
+function analyzeProxy() {
+  const found = new Set(probe.proxies);
+  const scriptSrcs = Array.from(document.querySelectorAll('script[src]'), s => s.src.toLowerCase());
+  matchScripts(scriptSrcs, PROXY_SCRIPTS).forEach(n => found.add(n));
+  for (const [selector, name] of PROXY_ELEMENTS) {
+    try {
+      if (document.querySelector(selector)) found.add(name);
+    } catch (e) {}
+  }
+  return [...found];
+}
+
+// =================================================
+// ANALYSE
+// =================================================
 function runFastScanners() {
   if (!scannerEnabled || hasBlocked) return;
 
-  // Ignorer små iframes (fx standard bannerreklamer på nyhedssider), så de ikke udløser falske alarmer
-  if (window !== window.top) {
-    if (window.innerWidth > 0 && window.innerHeight > 0 && (window.innerWidth < 320 || window.innerHeight < 240)) {
-      LetSpaerLog.log(`[LetSpær:Content] Spring over lille iframe (${window.innerWidth}x${window.innerHeight})`);
-      diagnostics = { status: 'small_iframe', score: undefined, signals: [] };
+  // Proxy-detektionen gælder også små rammer; spil-detektionen springer dem over
+  // (fx bannerreklamer på nyhedssider)
+  const smallFrame = window !== window.top && window.innerWidth > 0 && window.innerHeight > 0 &&
+    (window.innerWidth < 320 || window.innerHeight < 240);
+
+  const signature = `${location.href}|${document.title}|${probeKey()}|${pointerLocked}|${window.innerWidth}x${window.innerHeight}`;
+  if (!domChanged && signature === lastScanSignature && diagnostics.status !== 'pending') return;
+  domChanged = false;
+  lastScanSignature = signature;
+
+  // ---------- Proxy
+  if (proxyMode !== 'off') {
+    const proxies = analyzeProxy();
+    if (proxies.length) {
+      const signals = proxies.map(p => `[proxy] ${p}`);
+      diagnostics = { status: proxyMode === 'block' ? 'blocked_proxy' : 'would_block_proxy', score: undefined, signals,
+                      rule: 'Proxy til at omgå filteret' };
+      LetSpaerLog.warn(`[LetSpær:Content] Proxy genkendt: ${proxies.join(', ')}`);
+      if (proxyMode === 'block') reportViolation('proxy', undefined, signals);
       return;
     }
   }
 
-  let gameScore = 0;
-  const gameMatches = [];
-  const pageTitle = (document.title || '').toLowerCase();
-  const pageUrl = window.location.href.toLowerCase();
-  const urlText = urlAsText(window.location.href);
-  const hostname = window.location.hostname.toLowerCase();
-  const pageText = (document.body ? document.body.innerText.substring(0, 15000).toLowerCase() : '');
-  const metaDesc = document.querySelector('meta[name="description"]')?.content?.toLowerCase() || '';
-  const metaKeywords = document.querySelector('meta[name="keywords"]')?.content?.toLowerCase() || '';
-
-  const gameUrlKWs = ['unblocked games', 'games 66', 'games 77', 'games 99', 'io game', 'unblocked spil', 'gratis spil', 'free games', 'html5 game'];
-  gameUrlKWs.forEach(kw => {
-    if (containsWholeWord(urlText, kw) || containsWholeWord(pageTitle, kw)) {
-      gameScore += 3;
-      gameMatches.push(`Spil-URL/Titel nøgleord: "${kw}" (+3)`);
-    }
-  });
-
-  // Entydige spilnavne: tæller i titel, sti og domæne
-  const gameNames = ['eaglercraft', 'retro bowl', '1v1.lol', 'drift hunters', 'cookie clicker', 'subway surfers', 'flappy bird', 'crossy road', 'fnaf', 'geometry dash', 'moto x3m', 'happy wheels', 'basketball stars', 'shell shockers', 'krunker'];
-  // Tvetydige navne, der også er almindelige ord eller undervisningsemner ("slope" i matematik,
-  // "snake game" i programmering, "minecraft" i Minecraft Education): tæller kun i titlen, hvis
-  // titlen også indeholder et spilord, og ellers kun i domænet – aldrig alene i stien.
-  // OBS: education.minecraft.net skal stå på listen over undervisningstjenester (educationCsvUrl),
-  // ellers giver domæne-reglen også den +3.
-  const ambiguousGameNames = ['slope', 'tetris', 'snake game', '2048', 'run 3', 'minecraft'];
-  const gameWords = ['game', 'games', 'spil', 'play', 'unblocked'];
-
-  gameNames.forEach(name => {
-    const cleanName = name.replace(/\s+/g, '');
-    if (containsWholeWord(pageTitle, name)) {
-      gameScore += 4;
-      gameMatches.push(`Spilnavn i titel: "${name}" (+4)`);
-    } else if (pageUrl.includes(cleanName) || containsWholeWord(urlText, name)) {
-      gameScore += 3;
-      gameMatches.push(`Spilnavn i URL/domæne: "${name}" (+3)`);
-    }
-  });
-  ambiguousGameNames.forEach(name => {
-    const cleanName = name.replace(/\s+/g, '');
-    // Spilordet skal stå uden for selve navnet ("snake game" tæller ikke som spilord i sig selv)
-    const titleWithoutName = pageTitle.split(name).join(' ');
-    const titleHasGameWord = gameWords.some(w => containsWholeWord(titleWithoutName, w));
-    if (titleHasGameWord && containsWholeWord(pageTitle, name)) {
-      gameScore += 4;
-      gameMatches.push(`Spilnavn i titel sammen med spilord: "${name}" (+4)`);
-    } else if (hostname.includes(cleanName)) {
-      gameScore += 3;
-      gameMatches.push(`Spilnavn i domæne: "${name}" (+3)`);
-    }
-  });
-
-  // HTML5 / Canvas elementer (1 point for tilstedeværelse)
-  const hasCanvas = document.querySelector('canvas');
-  const hasEmbed = document.querySelector('embed');
-  const hasObject = document.querySelector('object');
-  if (hasCanvas || hasEmbed || hasObject) {
-    gameScore += 1;
-    gameMatches.push('HTML5 Interaktivt element (canvas/embed/object) til stede (+1)');
+  // ---------- Spil
+  if (gameMode === 'off') {
+    diagnostics = { status: 'detection_off', score: undefined, signals: [] };
+    return;
   }
-
-  // Globale spil-engines detekteret via MAIN world eller DOM
-  if (detectedPureGameEngine || document.getElementById('unity-canvas')) {
-    gameScore += 6;
-    gameMatches.push('Spilmotor opdaget via Window/DOM (+6)');
-  } else if (detectedMediaLib) {
-    gameScore += 2;
-    gameMatches.push('Medie-/grafikbibliotek opdaget (+2)');
+  if (smallFrame) {
+    diagnostics = { status: 'small_iframe', score: undefined, signals: [] };
+    return;
   }
-
-  const scriptSrcs = Array.from(document.querySelectorAll('script[src]')).map(s => s.src.toLowerCase());
-
-  // Rene spil-engines i script-tags (+5 point)
-  const pureGameScripts = ['ruffle.js', 'unity.loader.js', 'unityweb', 'playcanvas', 'phaser.min.js', 'phaser.js', 'c2runtime', 'c3runtime', 'gdjs', 'pico-8', 'gamemaker'];
-  pureGameScripts.forEach(gs => {
-    if (scriptSrcs.some(src => src.includes(gs))) {
-      gameScore += 5;
-      gameMatches.push(`Spilmotor script-tag: "${gs}" (+5)`);
-    }
-  });
-
-  // Generelle 3D-/grafikbiblioteker (+2 point)
-  const generalGraphicsScripts = ['pixi.min.js', 'pixi.js', 'emscripten', 'babylonjs', 'three.min.js'];
-  generalGraphicsScripts.forEach(gs => {
-    if (scriptSrcs.some(src => src.includes(gs))) {
-      gameScore += 2;
-      gameMatches.push(`Grafikbibliotek script-tag: "${gs}" (+2)`);
-    }
-  });
-
-  // SEO-fraser (+10 point)
-  const seoPhrases = ['unblocked games', 'free online games', 'play now for free', 'addicting games', 'io games', 'best free games', 'y9 games', 'y8 games', 'spil gratis onlinespil', 'play game online', 'play free games', 'browser games', 'html5 games'];
-  seoPhrases.forEach(phrase => {
-    if (containsWholeWord(pageTitle, phrase) || containsWholeWord(metaDesc, phrase) || containsWholeWord(metaKeywords, phrase)) {
-      gameScore += 10;
-      gameMatches.push(`SEO spilfrase: "${phrase}" (+10)`);
-    }
-  });
-
-  // "friv" tjekkes som helt ord
-  if (containsWholeWord(pageTitle, 'friv') || containsWholeWord(metaDesc, 'friv') || containsWholeWord(metaKeywords, 'friv')) {
-    gameScore += 10;
-    gameMatches.push('Friv nøgleord opdaget (+10)');
-  }
-
-  // Kun fraser, der næsten kun bruges i spil. "controls:", "arrow keys" og "move with" er fjernet,
-  // da de også står i almindelige vejledninger og simuleringer. Højst +4 i alt.
-  const behaviorWords = ['wasd', 'press spacebar', 'play fullscreen', 'click to play', 'tap to start', 'press enter to start', 'left click to shoot'];
-  let behaviorPoints = 0;
-  behaviorWords.forEach(bw => {
-    if (behaviorPoints < 4 && containsWholeWord(pageText, bw)) {
-      behaviorPoints += 2;
-      gameScore += 2;
-      gameMatches.push(`Styringsinstruks opdaget i tekst: "${bw}" (+2)`);
-    }
-  });
-
-  if (containsWholeWord(metaKeywords, 'game') && containsWholeWord(metaKeywords, 'play') && containsWholeWord(metaKeywords, 'online')) {
-    gameScore += 5;
-    gameMatches.push('Spil-kombination i meta keywords (+5)');
-  }
-
-  if (hostname.endsWith('github.io') || hostname.endsWith('netlify.app') || hostname.endsWith('vercel.app') || hostname.endsWith('pages.dev')) {
-    const deployGameKWs = ['game', 'games', 'play', 'unblocked', 'retro', 'emulator', 'arcade', 'nes', 'snes', 'gba'];
-    deployGameKWs.forEach(kw => {
-      if (containsWholeWord(pageTitle, kw) || containsWholeWord(pageUrl, kw)) {
-        gameScore += 3;
-        gameMatches.push(`Hosting-platform spilord: "${kw}" (+3)`);
-      }
-    });
-  }
-
-  let sitesScore = 0;
-  const sitesMatches = [];
-  if (hostname === 'sites.google.com') {
-    if (document.querySelectorAll('iframe').length > 5) {
-      sitesScore += 3;
-      sitesMatches.push('Google Sites: Mere end 5 iframes (+3)');
-    }
-    if (pageTitle.includes('games') || pageTitle.includes('unblocked') || pageTitle.includes('proxy')) {
-      sitesScore += 3;
-      sitesMatches.push('Google Sites: Spilord i titel (+3)');
-    }
-    const gameMenuKWs = ['gmes', 'g mes', 'unblocked', 'unbl cked', 'pr xy', 'g4mes', 'gam3s', 'unblocke', 'pr0xy'];
-    const matchedMenuKWs = new Set();
-    document.querySelectorAll('a').forEach(a => {
-      const t = (a.textContent || '').toLowerCase();
-      const href = (a.href || '').toLowerCase();
-      gameMenuKWs.forEach(kw => {
-        if (t.includes(kw) || href.includes(kw)) {
-          matchedMenuKWs.add(kw);
-        }
-      });
-    });
-    matchedMenuKWs.forEach(kw => {
-      sitesScore += 4;
-      sitesMatches.push(`Google Sites: Menu spilord/sløret ord: "${kw}" (+4)`);
-    });
-  }
-
-  const finalScore = Math.max(gameScore, sitesScore);
-  const allMatches = [...gameMatches, ...sitesMatches];
-
+  const result = analyzeGame();
   diagnostics = {
-    status: finalScore >= GAME_THRESHOLD ? 'blocked_game' : 'scanned',
-    score: finalScore,
-    signals: allMatches
+    status: result.block ? (gameMode === 'block' ? 'blocked_game' : 'would_block') : 'scanned',
+    score: result.content + result.technical,
+    content: result.content,
+    technical: result.technical,
+    signals: result.signals,
+    rule: result.rule
   };
-
-  if (finalScore > 0) {
-    LetSpaerLog.log(`[LetSpær:Content] Scanner kørte for ${window.location.pathname}. Samlet score: ${finalScore} (Grænse: ${GAME_THRESHOLD}). Detaljer:`, allMatches);
+  if (result.signals.length) {
+    LetSpaerLog.log(`[LetSpær:Content] ${location.pathname}: indhold ${result.content}, teknik ${result.technical}` +
+      `${result.rule ? ` – ${result.rule}` : ''}`, result.signals);
   }
-
-  if (finalScore >= GAME_THRESHOLD) {
-    if (detectionMode === 'block') {
-      LetSpaerLog.warn(`[LetSpær:Content] Blokeringsgrænse nået (Score: ${finalScore} >= ${GAME_THRESHOLD})! Rapporterer overtrædelse.`);
-      reportViolation('game', finalScore, allMatches);
-    } else {
-      // Logtilstand: siden ville være blevet blokeret, men får lov at køre
-      diagnostics.status = 'would_block';
-      LetSpaerLog.warn(`[LetSpær:Content] Logtilstand: siden ville være blokeret (Score: ${finalScore} >= ${GAME_THRESHOLD}).`);
-    }
+  if (result.block && gameMode === 'block') {
+    reportViolation('game', diagnostics.score, result.signals);
   }
 }
 
@@ -280,11 +502,9 @@ function startIframeMonitor() {
   const observer = new MutationObserver((mutations) => {
     for (const m of mutations) {
       for (const node of m.addedNodes) {
-        if (node.nodeName === 'IFRAME') {
-          const src = (node.src || '').toLowerCase();
-          if (src === 'about:blank' || src === '' || src.includes('game') || src.includes('play')) {
-            setTimeout(runFastScanners, 1000);
-          }
+        if (node.nodeName === 'IFRAME' || node.nodeName === 'CANVAS' || node.nodeName === 'EMBED') {
+          setTimeout(scheduleScan, 1000);
+          return;
         }
       }
     }
@@ -295,73 +515,127 @@ function startIframeMonitor() {
 }
 
 function startScanning() {
-  scannerEnabled = true;
+  scannerEnabled = gameMode !== 'off' || proxyMode !== 'off';
+  if (!scannerEnabled) {
+    diagnostics = { status: 'detection_off', score: undefined, signals: [] };
+    return;
+  }
   if (scanningStarted) {
-    runFastScanners();
+    domChanged = true;
+    scheduleScan();
     return;
   }
   scanningStarted = true;
+  startChangeTracking();
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', () => {
-      runFastScanners();
+      scheduleScan();
       startIframeMonitor();
     });
   } else {
-    runFastScanners();
+    scheduleScan();
     startIframeMonitor();
   }
 
-  window.addEventListener('load', () => {
-    runFastScanners();
-  });
-  setTimeout(() => {
-    runFastScanners();
-  }, 3000);
-  setTimeout(() => {
-    runFastScanners();
-  }, 7000);
+  // Faste tidspunkter fanger sider, der bygger indholdet op efter indlæsning
+  window.addEventListener('load', scheduleScan);
+  setTimeout(scheduleScan, 3000);
+  setTimeout(scheduleScan, 7000);
 }
 
 function normalizeMode(value) {
   return value === 'log' || value === 'off' ? value : 'block';
 }
 
-function applyDetectionMode(mode) {
-  detectionMode = normalizeMode(mode);
-  if (isEducationService) return;
-  if (detectionMode === 'off') {
-    scannerEnabled = false;
-    if (!hasBlocked) diagnostics = { status: 'detection_off', score: undefined, signals: [] };
-    LetSpaerLog.log('[LetSpær:Content] Spil-detektion er slået fra (gameDetectionMode = off).');
-  } else {
-    startScanning();
-  }
+function applyModes(game, proxy) {
+  if (game !== undefined) gameMode = normalizeMode(game);
+  if (proxy !== undefined) proxyMode = normalizeMode(proxy);
+  if (isExempt) return;
+  startScanning();
 }
 
-// Undervisningstjenester (educationCsvUrl) undtages fra al automatisk analyse.
-// Derefter afgør gameDetectionMode, om der analyseres, og om der blokeres.
+// =================================================
+// UNDTAGELSER: søgeresultatsider og undervisningstjenester
+// =================================================
+// Søgeresultatsider analyseres ikke: titlen indeholder det, der er søgt på, så en søgning efter
+// et spilnavn ville ellers ligne en spilside. Iframes på siden analyseres stadig hver for sig.
+// Domænet skal passe præcist, så fx google.evil.com/search ikke kan udgive sig for at være Google.
+const SEARCH_RESULT_PAGES = [
+  { host: /^(?:www\.)?google\.(?:[a-z]{2,3}|co\.[a-z]{2}|com\.[a-z]{2})$/, path: /^\/search$/ },
+  { host: /^(?:www\.|cn\.)?bing\.com$/, path: /^\/(?:(?:images|videos|news|shop)\/)?search$/ },
+  { host: /^(?:www\.)?ecosia\.org$/, path: /^\/(?:search|images|news|videos)$/ },
+  { host: /^(?:html\.)?duckduckgo\.com$/, path: /^\/(?:html\/?)?$/, needsQuery: true },
+  { host: /^search\.brave\.com$/, path: /^\/(?:search|images|news|videos)$/ },
+  { host: /^(?:www\.)?startpage\.com$/, path: /^\/(?:sp|do)\/search$/ },
+  { host: /^(?:[a-z]{2}\.)?search\.yahoo\.com$/, path: /^\/search$/ }
+];
+
+function isSearchResultsPage(loc) {
+  if (loc.protocol !== 'https:' && loc.protocol !== 'http:') return false;
+  const host = loc.hostname.toLowerCase();
+  return SEARCH_RESULT_PAGES.some(s =>
+    s.host.test(host) && s.path.test(loc.pathname) && (!s.needsQuery || new URLSearchParams(loc.search).has('q')));
+}
+
+// =================================================
+// BLOKERINGSLISTEN GENNEM GOOGLE OVERSÆT
+// =================================================
+// En oversat side (fx en-poki-com.translate.goog) afkodes til den oprindelige adresse og tjekkes
+// mod blokeringslisten. De mest brugte former blokeres allerede i netværket af background.js;
+// dette fanger resten (andre underdomæner, wildcards og stier). Kører kun på translate.goog.
+(function checkTranslatedPage() {
+  const original = letspaerDecodeTranslateHost(location.hostname);
+  if (!original) return;
+  chrome.storage.local.get('blockList', (data) => {
+    const blockList = (!chrome.runtime.lastError && data && Array.isArray(data.blockList)) ? data.blockList : [];
+    const path = location.pathname.toLowerCase().replace(/\/+$/, '');
+    if (!blockList.some(entry => letspaerMatchesEntry(original, path, entry))) return;
+    hasBlocked = true;
+    try { window.stop(); } catch (e) {}
+    chrome.runtime.sendMessage(
+      { action: 'translatedBlocked', page: original.replace(/^www\./, '') + path },
+      (response) => {
+        if (chrome.runtime.lastError) return;
+        if (response && response.action === 'blockFrameOnly' && response.redirectUrl) {
+          window.location.replace(response.redirectUrl);
+        }
+      }
+    );
+  });
+})();
+
+// =================================================
+// OPSTART
+// =================================================
 Promise.all([
   new Promise((resolve) => chrome.storage.local.get('educationList', (data) => {
     resolve((!chrome.runtime.lastError && data && Array.isArray(data.educationList)) ? data.educationList : []);
   })),
-  new Promise((resolve) => chrome.storage.managed.get('gameDetectionMode', (data) => {
-    resolve(!chrome.runtime.lastError && data ? data.gameDetectionMode : undefined);
+  new Promise((resolve) => chrome.storage.managed.get(['gameDetectionMode', 'proxyDetectionMode'], (data) => {
+    resolve(!chrome.runtime.lastError && data ? data : {});
   }))
-]).then(([educationList, mode]) => {
+]).then(([educationList, modes]) => {
+  if (isSearchResultsPage(window.location)) {
+    isExempt = true;
+    LetSpaerLog.log('[LetSpær:Content] Søgeresultatside – automatisk analyse springes over.');
+    diagnostics = { status: 'search_page', score: undefined, signals: [] };
+    return;
+  }
   if (letspaerIsEducationService(window.location.href, educationList)) {
-    isEducationService = true;
+    isExempt = true;
     LetSpaerLog.log('[LetSpær:Content] Siden er en undervisningstjeneste – automatisk analyse springes over.');
     diagnostics = { status: 'education', score: undefined, signals: [] };
     return;
   }
-  applyDetectionMode(mode);
+  applyModes(modes.gameDetectionMode, modes.proxyDetectionMode);
 });
 
-// Ændres gameDetectionMode i Admin-konsollen, slår det igennem på åbne sider
+// Ændres indstillingerne i Admin-konsollen, slår det igennem på åbne sider
 chrome.storage.onChanged.addListener((changes, area) => {
-  if (area === 'managed' && changes.gameDetectionMode) {
-    applyDetectionMode(changes.gameDetectionMode.newValue);
+  if (area !== 'managed') return;
+  if (changes.gameDetectionMode || changes.proxyDetectionMode) {
+    applyModes(changes.gameDetectionMode?.newValue ?? gameMode, changes.proxyDetectionMode?.newValue ?? proxyMode);
   }
 });
 
@@ -378,21 +652,28 @@ chrome.runtime.onMessage.addListener((msg) => {
   if (blockedFrames.length > 10) blockedFrames.shift();
 });
 
-// Popuppen åbner en forbindelse til alle rammer i fanen. Hver ramme svarer med
-// sit eget resultat. Der analyseres igen lige inden, så pointene er aktuelle.
+// Popuppen åbner en forbindelse til alle rammer i fanen. Hver ramme svarer med sit eget
+// resultat. 'letspaer-diagnostics' analyserer igen lige inden, så pointene er aktuelle.
+// 'letspaer-diagnostics-passiv' (bruges af testkorpusset) giver resultatet af den seneste
+// automatiske analyse uden at analysere igen – altså det, eleven oplever.
 chrome.runtime.onConnect.addListener((port) => {
-  if (port.name !== 'letspaer-diagnostics') return;
+  if (port.name !== 'letspaer-diagnostics' && port.name !== 'letspaer-diagnostics-passiv') return;
   if (!LetSpaerLog.isEnabled()) return;
 
-  if (scannerEnabled && !hasBlocked) runFastScanners();
+  if (port.name === 'letspaer-diagnostics' && scannerEnabled && !hasBlocked) {
+    domChanged = true;
+    runFastScanners();
+  }
 
   port.postMessage({
     page: safePageUrl(),
     isTop: window === window.top,
     status: diagnostics.status,
     score: diagnostics.score,
+    content: diagnostics.content,
+    technical: diagnostics.technical,
     signals: diagnostics.signals,
+    rule: diagnostics.rule,
     blockedFrames: window === window.top ? blockedFrames : []
   });
 });
-

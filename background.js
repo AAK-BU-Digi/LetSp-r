@@ -5,6 +5,13 @@
 importScripts('debug.js', 'education-list.js');
 
 const DEFAULT_UPDATE_INTERVAL_MS = 1800000; // 30 minutter default
+// Nedre grænse: med mange tusinde enheder ville et meget kort interval sende så mange
+// forespørgsler til Google Sheets, at de risikerer at blive afvist
+const MIN_UPDATE_INTERVAL_MS = 5 * 60000;
+// Fejler hentningen, prøves igen efter 2, 5, 10 og 20 minutter (med tilfældig spredning),
+// i stedet for at vente et helt interval. Derefter, eller hvis det almindelige interval kommer først, overtager intervallet.
+const RETRY_ALARM_NAME = 'letspaer_retry';
+const RETRY_DELAYS_MIN = [2, 5, 10, 20];
 const ALARM_NAME = 'letspaer_update_rules';
 const JITTER_ALARM_NAME = 'letspaer_jittered_update';
 const JITTER_MAX_MINUTES = 5;      // Spred opdateringer ud over op til 5 minutter efter opstart
@@ -15,6 +22,7 @@ const LATE_ALARM_THRESHOLD_MS = 2 * 60000;
 // Faste ID-intervaller, så reglerne aldrig kolliderer
 const RULE_ID_CSV_DOMAINS = 1;          // Én samlet regel for alle almindelige domæner
 const RULE_ID_CSV_PATTERN_BASE = 1000;  // Wildcard- og sti-regler (én regel pr. linje)
+const RULE_ID_TRANSLATE = 800000;      // Blokeringslisten gennem Google Oversæt (translate.goog)
 const RULE_ID_AI_BASE = 900000;         // AI-regler
 
 // Blokeringslistens regler gælder både hele sider og indlejrede rammer (iframes).
@@ -56,7 +64,8 @@ async function getConfig() {
         'aiBlockMode',
         'educationCsvUrl',
         'debugLogging',
-        'gameDetectionMode'
+        'gameDetectionMode',
+        'proxyDetectionMode'
       ],
       (data) => {
         if (chrome.runtime.lastError) {
@@ -69,9 +78,38 @@ async function getConfig() {
   });
 }
 
+let intervalWarningShown = false;
+
 function getIntervalMs(config) {
   const value = Number(config.updateInterval);
-  return value > 0 ? value : DEFAULT_UPDATE_INTERVAL_MS;
+  if (!(value > 0)) return DEFAULT_UPDATE_INTERVAL_MS;
+  if (value < MIN_UPDATE_INTERVAL_MS) {
+    if (!intervalWarningShown) {
+      intervalWarningShown = true;
+      LetSpaerLog.error(`[LetSpær:BG] updateInterval er ${value} ms. Mindste tilladte værdi er ${MIN_UPDATE_INTERVAL_MS} ms (5 minutter), som bruges i stedet.`);
+    }
+    return MIN_UPDATE_INTERVAL_MS;
+  }
+  return value;
+}
+
+// Planlægger et nyt forsøg, hvis hentningen af en af listerne fejlede, og nulstiller ved succes
+async function planRetry(failed, config) {
+  const { retryCount = 0 } = await chrome.storage.local.get('retryCount');
+  if (!failed) {
+    if (retryCount) {
+      await chrome.storage.local.set({ retryCount: 0 });
+      await chrome.alarms.clear(RETRY_ALARM_NAME);
+    }
+    return;
+  }
+  const baseMin = RETRY_DELAYS_MIN[retryCount];
+  await chrome.storage.local.set({ retryCount: retryCount + 1 });
+  // Efter fire forsøg, eller hvis det almindelige interval kommer først, overtager intervallet
+  if (baseMin === undefined || baseMin >= getIntervalMs(config) / 60000) return;
+  const delayInMinutes = baseMin * (0.75 + Math.random() * 0.5);
+  await chrome.alarms.create(RETRY_ALARM_NAME, { delayInMinutes });
+  LetSpaerLog.warn(`[LetSpær:BG] Hentning fejlede – prøver igen om ca. ${delayInMinutes.toFixed(1)} minutter (forsøg ${retryCount + 1}).`);
 }
 
 function getRedirectBase(config) {
@@ -317,6 +355,45 @@ function buildCsvRules(entries, redirectBase, useRegexSubstitution = true) {
   return rules;
 }
 
+// =================================================
+// BLOKERINGSLISTEN GENNEM GOOGLE OVERSÆT
+// =================================================
+// Google Oversæt viser en oversat webside på fx www-poki-com.translate.goog. Uden dette
+// kunne alt på blokeringslisten tilgås gennem Google Oversæt. Oversættelse af alle andre
+// sider virker som normalt. Det sker i to lag:
+//  1. Denne netværksregel blokerer de almindelige domæner i deres mest brugte former
+//     (poki-com og www-poki-com), før siden indlæses.
+//  2. content_analyzer.js afkoder alle andre oversatte adresser (andre underdomæner,
+//     wildcards og stier) og tjekker dem mod blokeringslisten, som gemmes lokalt.
+// (Regulære udtryk kan ikke bruges til det hele: Chrome tillader kun små udtryk og højst
+// 1.000 af dem, hvilket ikke rækker til en blokeringsliste med tusindvis af adresser.)
+
+function translateLabel(host) {
+  return host.replace(/-/g, '--').replace(/\./g, '-');
+}
+
+function buildTranslateRules(entries, redirectBase, useRegexSubstitution) {
+  const labels = [...new Set(entries.filter(isPlainDomain).map(e => translateLabel(e.host)))]
+    .filter(label => label.length <= 63);   // Længere navne kan ikke være ét led i en adresse
+  if (labels.length === 0) return [];
+  const condition = {
+    requestDomains: labels.flatMap(label => [`${label}.translate.goog`, `www-${label}.translate.goog`]),
+    resourceTypes: CSV_RESOURCE_TYPES
+  };
+  if (useRegexSubstitution) condition.regexFilter = '^https?://([^/?#:]+).*$';
+  return [{
+    id: RULE_ID_TRANSLATE,
+    priority: PRIORITY_CSV,
+    action: {
+      type: 'redirect',
+      redirect: useRegexSubstitution
+        ? { regexSubstitution: appendParams(redirectBase, { reason: 'csv', via: 'translate' }) + '&domain=\\1' }
+        : { url: appendParams(redirectBase, { reason: 'csv', via: 'translate' }) }
+    },
+    condition
+  }];
+}
+
 // strict = true: alle Google-søgninger vises i "Web"-visningen (udm=14), hvor Google slet
 // ikke viser AI-oversigter. Det virker i netværket og afhænger ikke af Googles sidestruktur.
 function buildAiRules(strict = false) {
@@ -436,6 +513,8 @@ async function doUpdate() {
     LetSpaerLog.log(`[LetSpær:BG] Undervisningstjenester opdateret: ${educationList.length} adresser.`);
   }
 
+  await planRetry(entries === null || educationEntries === null, config);
+
   const aiRules = aiBlockEnabled ? buildAiRules(config.aiBlockMode === 'strict') : [];
   const currentRules = await chrome.declarativeNetRequest.getDynamicRules();
 
@@ -447,7 +526,11 @@ async function doUpdate() {
   }
 
   const allIds = currentRules.map(r => r.id);
-  let csvRules = buildCsvRules(entries, redirectBase, true);
+  // Blokeringslisten gemmes lokalt, så content_analyzer.js kan tjekke oversatte adresser
+  await chrome.storage.local.set({ blockList: entries.map(({ host, path, wildcardTld }) => ({ host, path, wildcardTld })) });
+
+  let csvRules = [...buildCsvRules(entries, redirectBase, true),
+                  ...buildTranslateRules(entries, redirectBase, true)];
 
   try {
     await applyRules(allIds, [...csvRules, ...aiRules]);
@@ -455,7 +538,8 @@ async function doUpdate() {
     // Sikkerhedsnet: hvis Chrome afviser regexSubstitution, bruger vi en fast
     // omdirigering uden domænenavn i stedet for at stå uden blokering
     LetSpaerLog.warn('[LetSpær:BG] Regelopdatering fejlede – prøver igen uden domæne i omdirigeringen:', err);
-    csvRules = buildCsvRules(entries, redirectBase, false);
+    csvRules = [...buildCsvRules(entries, redirectBase, false),
+                ...buildTranslateRules(entries, redirectBase, false)];
     await applyRules(allIds, [...csvRules, ...aiRules]);
   }
 
@@ -524,7 +608,7 @@ chrome.alarms.onAlarm.addListener((alarm) => {
       return;
     }
     updateRules();
-  } else if (alarm.name === JITTER_ALARM_NAME || alarm.name === POLICY_ALARM_NAME) {
+  } else if (alarm.name === JITTER_ALARM_NAME || alarm.name === POLICY_ALARM_NAME || alarm.name === RETRY_ALARM_NAME) {
     updateRules();
   }
 });
@@ -597,16 +681,24 @@ async function getEducationList() {
 // Tjek om hovedfanen er en typisk gratishost/portal til indlejrede spil
 function isGameHostingPlatform(urlStr) {
   if (!urlStr) return false;
+  // Gratis hoteller, hvor spilportaler typisk ligger. Listen afgør ikke, om noget blokeres –
+  // det gør spil-detektionen. Den afgør kun, om et spil i en iframe lukker hele fanen
+  // (her er siden omkring spillet næsten altid en portal) eller kun selve iframen.
   const hostingDomains = [
     'sites.google.com',
     'github.io',
+    'gitlab.io',
     'netlify.app',
     'vercel.app',
-    'pages.dev'
+    'pages.dev',
+    'cloudfront.net',
+    's3.amazonaws.com'
   ];
   try {
     const hostname = new URL(urlStr).hostname.toLowerCase();
-    return hostingDomains.some(domain => hostname === domain || hostname.endsWith('.' + domain));
+    if (hostingDomains.some(domain => hostname === domain || hostname.endsWith('.' + domain))) return true;
+    // Regionale S3-adresser, fx bucket.s3.eu-west-1.amazonaws.com og bucket.s3-website-eu-west-1.amazonaws.com
+    return /\.s3[.-][a-z0-9.-]*amazonaws\.com$/.test(hostname);
   } catch (e) {
     return false;
   }
@@ -619,15 +711,17 @@ async function getBlockRedirectUrl(reason = '', domain = '', debugInfo = null) {
   try {
     const config = await getConfig();
     base = getRedirectBase(config);
-    debug = config.debugLogging === 'enabled';
+    // Fejlsøgningsoplysninger gives kun til LetSpærs egen blokeringsside, så de aldrig
+    // forlader enheden. En ekstern blokeringsside får kun årsag og værtsnavn.
+    debug = config.debugLogging === 'enabled' && base === chrome.runtime.getURL('blocked.html');
   } catch (e) {}
 
   const params = {};
   if (reason) params.reason = reason;
   if (domain) params.domain = domain;
 
-  // Ved fejlsøgning får blokeringssiden point, signaler og sti med,
-  // så de kan sendes videre derfra. Uden fejlsøgning sendes kun årsag og domæne.
+  // Ved fejlsøgning viser den interne blokeringsside point, signaler og sti.
+  // Ellers får blokeringssiden kun årsag og domæne.
   if (debug && debugInfo) {
     if (typeof debugInfo.score === 'number') params.score = String(debugInfo.score);
     if (Array.isArray(debugInfo.signals)) params.signals = JSON.stringify(debugInfo.signals.slice(0, 30));
@@ -651,15 +745,27 @@ async function handleViolation(message, sender) {
     return { action: 'ignore' };
   }
 
-  // Sikkerhedsnet: blokér kun, når spil-detektionen står til 'block'.
+  // Sikkerhedsnet: blokér kun, når den pågældende detektor står til 'block'.
   // (En side kan være åbnet, før tilstanden blev ændret i Admin-konsollen.)
   const config = await getConfig();
-  if (config.gameDetectionMode === 'log' || config.gameDetectionMode === 'off') {
-    LetSpaerLog.log(`[LetSpær:BG] Blokerer ikke ${frameHost} – gameDetectionMode er '${config.gameDetectionMode}'.`);
+  const isProxy = message.reason === 'proxy';
+  const mode = isProxy ? config.proxyDetectionMode : config.gameDetectionMode;
+  if (mode === 'log' || mode === 'off') {
+    LetSpaerLog.log(`[LetSpær:BG] Blokerer ikke ${frameHost} – ${isProxy ? 'proxyDetectionMode' : 'gameDetectionMode'} er '${mode}'.`);
     return { action: 'ignore' };
   }
 
   const isSubFrame = typeof sender.frameId === 'number' && sender.frameId > 0;
+
+  // En proxy lukker altid hele fanen: rammen omkring den er proxyens egen side
+  if (isProxy) {
+    if (sender.tab && sender.tab.id) {
+      LetSpaerLog.warn(`[LetSpær:BG] Blokerer hele fanen ${tabHost} (proxy).`);
+      const redirectUrl = await getBlockRedirectUrl('proxy', tabHost, message);
+      chrome.tabs.update(sender.tab.id, { url: redirectUrl });
+    }
+    return { action: 'tabBlocked' };
+  }
 
   // Hvis spillet ligger i en iframe på en almindelig hjemmeside (ikke Google Sites/GitHub osv.),
   // beder vi content_analyzer.js om kun at blokere selve iframen i stedet for at lukke hele fanen
@@ -695,7 +801,26 @@ async function handleViolation(message, sender) {
 // =================================================
 // LYTTER: Modtag spil-alarmer fra content_analyzer.js
 // =================================================
+// En side gennem Google Oversæt, hvis oprindelige adresse står på blokeringslisten
+async function handleTranslatedBlocked(message, sender) {
+  const isSubFrame = typeof sender.frameId === 'number' && sender.frameId > 0;
+  const redirectUrl = appendParams(await getBlockRedirectUrl('csv', message.page || ''), { via: 'translate' });
+  LetSpaerLog.warn(`[LetSpær:BG] Blokerer ${message.page} via Google Oversæt.`);
+  if (isSubFrame) return { action: 'blockFrameOnly', redirectUrl };
+  if (sender.tab && sender.tab.id) chrome.tabs.update(sender.tab.id, { url: redirectUrl });
+  return { action: 'tabBlocked' };
+}
+
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message.action === 'translatedBlocked') {
+    handleTranslatedBlocked(message, sender)
+      .then(sendResponse)
+      .catch((err) => {
+        LetSpaerLog.error('[LetSpær:BG] Fejl ved blokering via Google Oversæt:', err);
+        sendResponse({ action: 'ignore' });
+      });
+    return true;
+  }
   if (message.action !== 'violationDetected') return false;
   handleViolation(message, sender)
     .then(sendResponse)

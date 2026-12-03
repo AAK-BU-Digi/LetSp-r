@@ -12,7 +12,7 @@ Når din extension er blevet udgivet, skal du tildele den til brugerne i Googles
 
   "blockedPageUrl": Ved brug af External, angives adressen her.
   
-  "updateInterval": Hvor ofte skal CSV-filerne hentes, i millisekunder: 300000 = 5 minutter, 600000 = 10 minutter, 1800000 = 30 minutter (standard). Med mange tusinde enheder bør intervallet ikke være for kort, da hver opdatering henter listerne fra Google Sheets.
+  "updateInterval": Hvor ofte skal CSV-filerne hentes, i millisekunder: 300000 = 5 minutter, 600000 = 10 minutter, 1800000 = 30 minutter (standard). Med mange tusinde enheder bør intervallet ikke være for kort, da hver opdatering henter listerne fra Google Sheets. Mindste værdi er 300000 (5 minutter); lavere værdier hæves automatisk. Fejler hentningen af en liste, beholdes den sidst hentede, og LetSpær prøver igen efter 2, 5, 10 og 20 minutter i stedet for at vente et helt interval.
 
   "aiBlockMode": Styrer AI-filteret på Google, Bing og Ecosia.
     - "enabled" (standard): Skjuler AI-oversigter og knapper til AI-tilstand, og sender Googles AI-tilstand (udm=50, /ai og /aimode) videre til almindelig søgning, før siden indlæses. Filteret skjuler kun det, der med sikkerhed er AI-indhold, og aldrig søgefeltet eller almindelige søgeresultater. Knapper og overskrifter genkendes på dansk, engelsk, svensk, norsk og tysk.
@@ -25,39 +25,53 @@ Når din extension er blevet udgivet, skal du tildele den til brugerne i Googles
   Der er ingen indbygget liste i koden. Filen undervisningstjenester-start.csv indeholder de skoletjenester, som tidligere var indbygget, og kan indsættes direkte i jeres ark.
 
   "gameDetectionMode": "block" (standard), "log" eller "off". Styrer den automatiske spil-detektion:
-    - "block" blokerer sider over grænsen (5 point).
+    - "block" blokerer sider, der opfylder en af spilreglerne (se "Sådan genkendes et spil" nedenfor).
     - "log" analyserer uden at blokere. Med debugLogging viser LetSpær-ikonet "Ville være blokeret", så en ny version af detektionen kan afprøves uden at forstyrre undervisningen.
     - "off" slår analysen helt fra. Bruges som nødbremse, hvis detektionen blokerer noget vigtigt; virker på få minutter uden ny version i Chrome Web Store.
   Blokeringslisten og AI-blokeringen påvirkes ikke af denne indstilling.
 
+  "proxyDetectionMode": "block" (standard), "log" eller "off". Styrer genkendelsen af web-proxyer (Ultraviolet, Scramjet og Bare-Mux), som elever bruger til at komme uden om filteret. "block" lukker hele fanen. "log" registrerer uden at blokere. "off" slår genkendelsen fra. Indstillingen er uafhængig af gameDetectionMode.
+
   "refreshNow": Nødknap. Når værdien ændres (fx til dags dato og klokkeslæt: "2026-11-26 09:15"), henter alle enheder listerne igen inden for 30–90 sekunder efter at have modtaget politikken, i stedet for at vente på updateInterval. Bruges fx når en fejl i blokeringslisten skal rettes hurtigt. Hvor hurtigt politikken når frem, afhænger af Chrome. Google opdaterer desuden selv publicerede ark med nogle minutters forsinkelse, så ret arket først og vent et par minutter, før refreshNow ændres.
 
-  "debugLogging": "enabled" eller "disabled" (standard). Til pilotforløb. Når den er slået til:
+  "debugLogging": "enabled" eller "disabled" (standard). Til fejlsøgning. Når den er slået til:
     - LetSpær logger i Chromes konsol (ellers logges kun fejl).
-    - Blokeringssiden viser point og signaler med knapperne "Send fejlmelding" og "Kopiér tekst".
-    - Et klik på LetSpær-ikonet viser den aktuelle sides point og signaler, også når siden ikke er blokeret, og for blokerede iframes på siden. Fra popuppen kan de sendes med samme knapper.
-  Slå den kun til for pilot-OU'en. Når den er slået fra, gør et klik på ikonet ingenting, og eleverne kan ikke se point eller signaler nogen steder.
+    - Blokeringssiden viser den regel og de signaler, der førte til blokeringen.
+    - Et klik på LetSpær-ikonet viser den aktuelle sides indholds- og tekniske point, hvilken regel der er opfyldt, og signalerne – også når siden ikke er blokeret, og for blokerede iframes på siden.
+  Intet sendes nogen steder hen. Slå den kun til for afgrænsede test-grupper. Når den er slået fra, gør et klik på ikonet ingenting, og eleverne kan ikke se point eller signaler nogen steder.
 
-  "reportFormUrl": Forudfyldt link til en Google Formular, som "Send fejlmelding" åbner. Bruges kun, når debugLogging er slået til. Uden den vises kun "Kopiér tekst".
+Anbefalet opsætning i produktion
 
-Opsætning af fejlmeldingsformularen (reportFormUrl)
+  "gameDetectionMode": "block" – spil-detektionen blokerer.
+  "proxyDetectionMode": "block" – proxyer lukkes.
+  "debugLogging": "disabled" – ingen logning og ingen popup på ikonet. Slå den kun til for afgrænsede test-grupper.
+  "aiBlockMode": "enabled" – eller "strict" for grupper, hvor faktabokse og lommeregner i Google ikke er nødvendige.
+  "updateInterval": 1800000 (30 minutter) eller mere ved mange tusinde enheder.
+  "refreshNow" bruges som nødknap, hvis en fejl i en liste skal rettes hurtigt.
 
-  Opret en Google Formular med fx felterne Domæne, Point og Detaljer (alle tekstfelter) samt et felt, hvor underviseren selv kan skrive, hvad de undrer sig over.
-  Vælg "Hent forudfyldt link" i formularens menu, skriv en tilfældig værdi i de felter, LetSpær skal udfylde, og kopiér linket.
-  Erstat værdierne i linket med pladsholdere, fx entry.111={domain}&entry.222={score}&entry.333={details}.
+Blokeringslisten gennem Google Oversæt
 
-  Pladsholdere:
-  {domain}   værtsnavn, fx poki.com
-  {url}      værtsnavn og sti uden parametre, fx poki.com/da/g/slope
-  {status}   fx "Blokeret af spil-detektionen" eller "Analyseret – ikke blokeret"
-  {score}    point (tom ved blokeringslisten)
-  {signals}  de matchede signaler, adskilt af semikolon
-  {version}  LetSpærs versionsnummer
-  {mode}     daglig eller prøve
-  {time}     tidspunkt for fejlmeldingen
-  {details}  hele fejlmeldingen som tekst, inkl. indlejrede rammer
+  Google Oversæt kan vise en hel webside oversat på en adresse som www-poki-com.translate.goog. Uden særlig håndtering kunne alt på blokeringslisten tilgås den vej. LetSpær afkoder de oversatte adresser og blokerer dem, der står på blokeringslisten, også underdomæner, wildcards og stier. Blokeringssiden viser fx "poki.com via Google Oversæt". Oversættelse af alle andre sider virker som normalt, og sider på listen over undervisningstjenester er også godkendt, når de læses gennem Google Oversæt.
 
-  LetSpær gemmer intet om fejlmeldinger. Der sendes kun det, brugeren selv ser og vælger at sende: sidens adresse uden parametre, status, point og signaler. Intet om brugeren. Formularen kan begrænses til jeres domæne uden at indsamle e-mailadresser.
+Sådan genkendes et spil
+
+  Spil-detektionen deler signalerne i to slags: INDHOLD (siden handler om spil: spilnavne, spilord, SEO-fraser som "free online games", spilkataloger) og TEKNIK (der kører et spil: spilmotor, stort lærred, låst mus). En side blokeres efter en af fem regler:
+    1. Afgørende signal: "unblocked" sammen med spilord, sløret stavning som "g4mes", kendte omgåelsesportaler, en fane forklædt som en Google-tjeneste, en emulator til konsolspil eller en spildistributørs SDK.
+    2. Indhold og teknik: mindst 3 point af hver.
+    3. Et spil kører: spilmotor eller låst mus sammen med et lærred, der fylder mindst 30 % af rammen.
+    4. Spilportal: SEO-spilfrase sammen med et katalog af spil.
+    5. Stort spilkatalog: mindst 10 kendte spil på siden.
+  Indhold alene (en anmeldelse, en nyhed om et spil) eller teknik alene (en simulering, en grafregner) blokerer ikke. Siden analyseres igen, når den ændrer sig, så en portal, der skifter til et spil uden at indlæse en ny side, fanges også.
+
+Spil-detektion og spil i iframes
+
+  Finder spil-detektionen et spil i en iframe, lukkes normalt kun iframen, og resten af siden står. Ligger siden på et gratis hotel, hvor spilportaler typisk ligger (sites.google.com, github.io, gitlab.io, netlify.app, vercel.app, pages.dev, cloudfront.net og Amazon S3), lukkes hele fanen, fordi siden omkring spillet næsten altid er en portal. Almindeligt materiale på de hoteller berøres ikke, så længe der ikke er et spil på siden. En lærerside, der indlejrer et undervisningsspil, kan undtages ved at sætte siden eller spillets domæne på listen over undervisningstjenester.
+
+  For at skåne elevernes maskiner analyseres en side kun igen, hvis den har ændret sig siden sidste analyse.
+
+Spil-detektion og søgemaskiner
+
+  Søgeresultatsider på Google, Bing, Ecosia, DuckDuckGo, Brave, Startpage og Yahoo analyseres ikke, da titlen indeholder det, der er søgt på. En søgning efter et spilnavn ville ellers ligne en spilside. Domænet skal passe præcist, og spil indlejret i en søgeside analyseres stadig hver for sig.
 
 Format for adresser i CSV-filen
 

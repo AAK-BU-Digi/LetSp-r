@@ -51,34 +51,11 @@
 
     .gauge { margin-bottom: 14px; }
     .gauge[hidden] { display: none; }
-    .score {
-      display: flex;
-      align-items: baseline;
-      gap: 6px;
-      margin-bottom: 6px;
-    }
+    .score { display: flex; gap: 22px; margin-bottom: 4px; }
+    .score div { display: flex; align-items: baseline; gap: 6px; }
     .score strong { font-size: 30px; line-height: 1; font-variant-numeric: tabular-nums; }
     .score span { color: var(--muted); }
-    .track {
-      position: relative;
-      height: 8px;
-      border-radius: 4px;
-      background: var(--track);
-    }
-    .fill {
-      height: 100%;
-      border-radius: 4px;
-      background: var(--muted);
-      width: 0;
-    }
-    .over .fill { background: var(--over); }
-    .limit {
-      position: absolute;
-      top: -4px;
-      bottom: -4px;
-      width: 2px;
-      background: var(--ink);
-    }
+    #rule { margin: 0; }
 
     h2 { margin: 14px 0 4px; font-size: 13px; font-weight: 600; }
     ul { margin: 0; padding-left: 18px; }
@@ -90,21 +67,6 @@
     .frame .addr { word-break: break-all; }
     .muted { color: var(--muted); }
 
-    .actions { display: flex; gap: 8px; margin-top: 16px; }
-    button {
-      flex: 1;
-      padding: 8px 10px;
-      border-radius: 6px;
-      border: 1px solid var(--line);
-      background: transparent;
-      color: var(--ink);
-      font: inherit;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    button.primary { background: var(--action); border-color: var(--action); color: var(--action-ink); }
-    button:focus-visible { outline: 2px solid var(--action); outline-offset: 2px; }
-    button[hidden] { display: none; }
     .note { margin: 10px 0 0; font-size: 12px; color: var(--muted); }
   </style>
 </head>
@@ -113,17 +75,16 @@
   <p id="status"></p>
 
   <div class="gauge" id="gauge" hidden>
-    <div class="score"><strong id="score"></strong><span id="scoreLabel"></span></div>
-    <div class="track"><div class="fill" id="fill"></div><div class="limit" id="limit"></div></div>
+    <div class="score">
+      <div><strong id="content"></strong><span>indhold</span></div>
+      <div><strong id="technical"></strong><span>teknik</span></div>
+    </div>
+    <p class="muted" id="rule"></p>
   </div>
 
   <div id="signals"></div>
   <div id="frames"></div>
 
-  <div class="actions">
-    <button class="primary" id="send" hidden>Send fejlmelding</button>
-    <button id="copy" hidden>Kopiér tekst</button>
-  </div>
   <p class="note" id="note"></p>
 
   <script src="debug.js"></script>
