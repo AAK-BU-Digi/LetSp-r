@@ -60,7 +60,7 @@ Sådan genkendes et spil
     2. Indhold og teknik: mindst 3 point af hver.
     3. Et spil kører: spilmotor eller låst mus sammen med et lærred, der fylder mindst 30 % af rammen.
     4. Spilportal: mindst 7 indholdspoint, heraf et portaltegn (SEO-spilfrase, katalog af spil eller spilord i meta keywords).
-    5. Stort spilkatalog: mindst 10 kendte spil på siden.
+    5. Stort spilkatalog: mindst 10 kendte spil eller mindst 150 links til spilsider på siden.
   Indhold uden portaltegn (en anmeldelse, en nyhed om et spil) eller teknik alene (en simulering, en grafregner) blokerer ikke. Siden analyseres igen, når den ændrer sig, så en portal, der skifter til et spil uden at indlæse en ny side, fanges også.
 
 Spil-detektion og spil i iframes

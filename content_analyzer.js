@@ -18,7 +18,7 @@
 //  3. Et spil kører: spilmotor eller låst mus sammen med et stort lærred.
 //  4. Spilportal: mindst 7 indholdspoint, heraf et portaltegn (SEO-spilfrase, spilkatalog eller
 //     spilord i meta keywords).
-//  5. Stort spilkatalog: mindst 10 kendte spil.
+//  5. Stort spilkatalog: mindst 10 kendte spil eller mindst 150 links til spilsider.
 // Indhold alene (en anmeldelse, en nyhed om et spil) eller teknik alene (en simulering, en
 // graf) blokerer ikke.
 
@@ -430,7 +430,7 @@ function analyzeGame() {
   else if (contentPoints >= 3 && technicalPoints >= 3) rule = 'Indhold og teknik';
   else if (strongTechnical && canvas.large) rule = 'Et spil kører';
   else if (portalSignal && contentPoints >= 7) rule = 'Spilportal';
-  else if (catalog.names.length >= 10) rule = 'Stort spilkatalog';
+  else if (catalog.names.length >= 10 || catalog.gameLinks >= 150) rule = 'Stort spilkatalog';
 
   const label = (prefix, x) => `[${prefix}] ${x.label}${x.points ? ` (+${x.points})` : ''}`;
   return {
