@@ -74,12 +74,12 @@ function startChangeTracking() {
   }
 
   // Sider, der skifter indhold uden at indlæse en ny side (fx en spilportal, der åbner et spil),
-  // opdages ved, at adressen, titlen eller antallet af lærreder ændrer sig. Tjekket er billigt.
-  const canvases = document.getElementsByTagName('canvas');
+  // opdages ved, at adressen, titlen eller antallet af lærreder ændrer sig, eller at et lærred
+  // vokser til et stort spilvindue (Unity og lignende starter med et lille lærred). Tjekket er billigt.
   let last = '';
   setInterval(() => {
     if (!scannerEnabled || hasBlocked) return;
-    const now = `${location.href}|${document.title}|${canvases.length}`;
+    const now = `${location.href}|${document.title}|${canvasKey()}`;
     if (now !== last) {
       last = now;
       scheduleScan();
@@ -206,7 +206,8 @@ const UNBLOCKED_BRANDS = ['classroom 6x', 'games 66', 'games 67', 'games 76', 'g
 // indhold og blokerer kun sammen med et spilkatalog eller et kørende spil.
 const SEO_PHRASES = ['free online games', 'play now for free', 'addicting games', 'io games', 'best free games',
   'y8 games', 'y9 games', 'spil gratis onlinespil', 'gratis onlinespil', 'play game online', 'play free games',
-  'browser games', 'html5 games', 'online games for free', 'gratis spil', 'free games'];
+  'browser games', 'html5 games', 'online games for free', 'gratis spil', 'free games',
+  'spil gratis online', 'gratis online spil', 'spil dem gratis online', 'spill dem gratis online', 'chơi game online'];
 const BEHAVIOR_WORDS = ['wasd', 'press spacebar', 'play fullscreen', 'click to play', 'tap to start',
   'press enter to start', 'left click to shoot'];
 
@@ -249,6 +250,12 @@ function matchScripts(scriptSrcs, table) {
 
 // Synligt lærred, embed eller object, der fylder mindst 30 % af rammen (et spil fylder typisk
 // meget; grafer og illustrationer i en tekst gør sjældent)
+// Antal lærreder, og om et af dem er stort: ændrer sig, når et spil starter eller skifter størrelse
+const allCanvases = document.getElementsByTagName('canvas');
+function canvasKey() {
+  return allCanvases.length ? `${allCanvases.length}:${largeCanvasInfo().large}` : '0';
+}
+
 function largeCanvasInfo() {
   const vw = window.innerWidth || 1;
   const vh = window.innerHeight || 1;
@@ -483,7 +490,7 @@ function runFastScanners() {
   const smallFrame = window !== window.top && window.innerWidth > 0 && window.innerHeight > 0 &&
     (window.innerWidth < 320 || window.innerHeight < 240);
 
-  const signature = `${location.href}|${document.title}|${probeKey()}|${pointerLocked}|${window.innerWidth}x${window.innerHeight}`;
+  const signature = `${location.href}|${document.title}|${probeKey()}|${pointerLocked}|${window.innerWidth}x${window.innerHeight}|${canvasKey()}`;
   if (!domChanged && signature === lastScanSignature && diagnostics.status !== 'pending') return;
   domChanged = false;
   lastScanSignature = signature;
