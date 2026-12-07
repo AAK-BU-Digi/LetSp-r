@@ -256,6 +256,19 @@ function canvasKey() {
   return allCanvases.length ? `${allCanvases.length}:${largeCanvasInfo().large}` : '0';
 }
 
+// Hvor stor en del af skærmen fylder elementet? Måles på elementets egen størrelse, ikke på hvor meget
+// der lige nu er synligt: på mange spilsider ligger spillet under en stor reklame, så det kun delvist
+// er synligt, før eleven ruller ned. Elementer længere nede end halvanden skærmhøjde tæller ikke
+// (fx et indlejret spil langt nede i en artikel).
+function screenShare(r, vw, vh) {
+  if (r.width < 300 || r.height < 200) return 0;
+  const top = r.top + (window.scrollY || 0);
+  if (top > vh * 1.5 || r.bottom + (window.scrollY || 0) <= 0) return 0;
+  const w = Math.min(r.right, vw) - Math.max(r.left, 0);
+  const h = Math.min(r.height, vh);
+  return w > 0 && h > 0 ? (w * h) / (vw * vh) : 0;
+}
+
 function largeCanvasInfo() {
   const vw = window.innerWidth || 1;
   const vh = window.innerHeight || 1;
@@ -263,12 +276,7 @@ function largeCanvasInfo() {
   let largest = 0;
   for (const el of document.querySelectorAll('canvas, embed, object')) {
     any = true;
-    const r = el.getBoundingClientRect();
-    if (r.width < 300 || r.height < 200) continue;
-    const w = Math.min(r.right, vw) - Math.max(r.left, 0);
-    const h = Math.min(r.bottom, vh) - Math.max(r.top, 0);
-    if (w <= 0 || h <= 0) continue;
-    largest = Math.max(largest, (w * h) / (vw * vh));
+    largest = Math.max(largest, screenShare(el.getBoundingClientRect(), vw, vh));
   }
   return { any, large: largest >= 0.3, share: Math.round(largest * 100) };
 }
@@ -285,9 +293,7 @@ function largeFrameShare() {
     if (r.width < 300 || r.height < 200) continue;
     const src = el.src || '';
     if (!/^https?:/i.test(src) || EMBED_NOT_GAME.test(hostOf(src))) continue;
-    const w = Math.min(r.right, vw) - Math.max(r.left, 0);
-    const h = Math.min(r.bottom, vh) - Math.max(r.top, 0);
-    if (w > 0 && h > 0) largest = Math.max(largest, (w * h) / (vw * vh));
+    largest = Math.max(largest, screenShare(r, vw, vh));
   }
   return Math.round(largest * 100);
 }
