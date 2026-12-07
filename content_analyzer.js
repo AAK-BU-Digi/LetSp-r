@@ -74,8 +74,9 @@ function startChangeTracking() {
   }
 
   // Sider, der skifter indhold uden at indlæse en ny side (fx en spilportal, der åbner et spil),
-  // opdages ved, at adressen, titlen eller antallet af lærreder ændrer sig, eller at et lærred
-  // vokser til et stort spilvindue (Unity og lignende starter med et lille lærred). Tjekket er billigt.
+  // opdages ved, at adressen, titlen eller antallet af lærreder ændrer sig, at et lærred vokser til
+  // et stort spilvindue (Unity og lignende starter med et lille lærred), eller at et stort indlejret
+  // vindue dukker op (spillet indlæses først, når eleven trykker "Play"). Tjekket er billigt.
   let last = '';
   setInterval(() => {
     if (!scannerEnabled || hasBlocked) return;
@@ -252,8 +253,12 @@ function matchScripts(scriptSrcs, table) {
 // meget; grafer og illustrationer i en tekst gør sjældent)
 // Antal lærreder, og om et af dem er stort: ændrer sig, når et spil starter eller skifter størrelse
 const allCanvases = document.getElementsByTagName('canvas');
+const allFrames = document.getElementsByTagName('iframe');
+// Ændrer sig, når et lærred vokser til spilvindue, eller når et stort indlejret vindue dukker op
+// (mange spilsider viser først spillet, når eleven trykker "Play").
 function canvasKey() {
-  return allCanvases.length ? `${allCanvases.length}:${largeCanvasInfo().large}` : '0';
+  const c = allCanvases.length ? `${allCanvases.length}:${largeCanvasInfo().large}` : '0';
+  return allFrames.length ? `${c}|${largeFrameShare() >= 30}` : c;
 }
 
 // Hvor stor en del af skærmen fylder elementet? Måles på elementets egen størrelse, ikke på hvor meget

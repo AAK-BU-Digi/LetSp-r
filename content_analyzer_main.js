@@ -27,7 +27,10 @@
     mediaLibs: {
       PixiJS: () => window.PIXI,
       CreateJS: () => window.createjs,
-      'Howler.js': () => window.Howl
+      'Howler.js': () => window.Howl,
+      // three.js sætter __THREE__, også når det er bundtet ind i sidens egen kode
+      'three.js': () => window.THREE || window.__THREE__,
+      'Babylon.js': () => window.BABYLON
     },
     distributors: {
       GameDistribution: () => window.gdsdk || window.GD_OPTIONS,
