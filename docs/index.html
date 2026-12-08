@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LetSpær politik</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700&display=swap">
+<style>
+/* VOICE work: et værktøj til en IT-administrator, roligt og præcist
+   IDEA en vejbom: LetSpærs blå skilt med rød-hvide striber; formularen er bommen, politikken er skiltet man sætter op
+   PICTURE den færdige politik i et stort, levende kodefelt der ændrer sig mens man udfylder
+   COLOUR hvid grund, LetSpær-blå #0b5c8e i flade felter, rød #d7262e kun til striber og fejl
+   TYPE Schibsted Grotesk 700 + Schibsted Grotesk
+   LAYOUT laptop: formular venstre, politik klæbende til højre; telefon: titel, formular, politik */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1620);--ink:light-dark(#0f1b26,#e6edf3);--soft:light-dark(#4a5a68,#9fb0bf);--panel:light-dark(#f2f6f9,#14212d);--line:light-dark(#d5dfe7,#26394a);--blue:light-dark(#0b5c8e,#4aa3dc);--deep:#0b5c8e;--red:#d7262e;--ok:light-dark(#1d7a46,#5fcf8f);--code:light-dark(#0f1b26,#0a1118)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,48px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+a{color:var(--blue)}
+button,input,select,textarea{font:inherit;font-size:16px}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--deep);color:#fff;position:relative}
+.top::after{content:"";position:absolute;left:0;right:0;bottom:0;height:12px;background:repeating-linear-gradient(-45deg,var(--red) 0 18px,#fff 18px 36px)}
+.top .wrap{display:flex;gap:20px;align-items:center;flex-wrap:wrap}
+.logo{width:56px;height:56px;flex:none}
+.top h1{margin:0;font-size:clamp(30px,4vw,44px);line-height:1.05;letter-spacing:-.02em;text-wrap:balance}
+.top p{margin:6px 0 0;max-width:62ch;color:#dbe9f3}
+</style>
+<header class="band top">
+  <div class="wrap">
+    <svg class="logo" viewBox="0 0 56 56" aria-hidden="true"><rect width="56" height="56" rx="12" fill="#fff"/><rect x="5" y="5" width="46" height="46" rx="9" fill="#0b5c8e"/><path d="M17 13h8v24h16v7H17z" fill="#fff"/><path d="M33 37h3l-3 7h-3zM39 37h3l-3 7h-3z" fill="#d7262e"/></svg>
+    <div>
+      <h1>LetSpær-politik til Google Admin</h1>
+      <p>Udfyld felterne, og kopiér den færdige politik ind under LetSpær i Google Admin. Alt sker i din browser; intet sendes nogen steder hen.</p>
+    </div>
+  </div>
+</header>
+
+<style>
+.main{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:32px;align-items:start}
+@media(max-width:900px){.main{grid-template-columns:minmax(0,1fr)}}
+.form{display:grid;gap:22px}
+fieldset{border:1px solid var(--line);border-radius:12px;padding:18px 18px 20px;margin:0;background:var(--bg)}
+legend{font-weight:700;font-size:20px;padding:0 6px;line-height:1.2}
+.hint{color:var(--soft);font-size:15px;margin:4px 0 0}
+label.f{display:block;font-weight:500;margin:14px 0 6px}
+input[type=url],input[type=text],select,textarea{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);min-height:44px}
+textarea{min-height:120px;font-family:ui-monospace,Consolas,monospace;font-size:14px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:8px}
+.btn{min-height:44px;padding:8px 16px;border-radius:8px;border:1px solid var(--blue);background:var(--bg);color:var(--blue);font-weight:500;cursor:pointer}
+.btn:hover{background:var(--panel)}
+.btn.main-b{background:var(--deep);border-color:var(--deep);color:#fff}
+.btn.main-b:hover{filter:brightness(1.1)}
+.seg{display:flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-top:6px}
+.seg label{flex:1 1 120px;display:flex;gap:8px;align-items:flex-start;padding:10px 12px;cursor:pointer;border-right:1px solid var(--line);min-height:44px}
+.seg label:last-child{border-right:0}
+.seg input{margin-top:5px;accent-color:var(--deep);flex:none;width:18px;height:18px}
+.seg label:has(input:checked){background:var(--panel);box-shadow:inset 0 -3px 0 var(--blue)}
+.seg b{display:block;font-weight:600}
+.seg small{display:block;color:var(--soft);font-size:14px;line-height:1.35}
+.norm{font-family:ui-monospace,Consolas,monospace;font-size:13px;color:var(--soft);overflow-wrap:anywhere;margin-top:6px}
+.stat{margin-top:8px;font-size:15px;padding:10px 12px;border-radius:8px;background:var(--panel);display:none}
+.stat.show{display:block}
+.stat.bad{border-left:4px solid var(--red)}
+.stat.good{border-left:4px solid var(--ok)}
+.stat ul{margin:6px 0 0;padding-left:20px}
+.tag{font-size:13px;color:var(--soft)}
+.chk{display:flex;gap:10px;align-items:flex-start;margin-top:12px;cursor:pointer}
+.chk input{width:20px;height:20px;margin-top:2px;accent-color:var(--deep);flex:none}
+</style>
+<style>
+.how{margin-top:16px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+.how summary{cursor:pointer;padding:12px 14px;font-weight:600;min-height:44px;display:flex;align-items:center}
+.how summary::before{content:"";width:14px;height:14px;margin-right:10px;flex:none;background:repeating-linear-gradient(-45deg,var(--red) 0 4px,#fff 4px 8px);border-radius:3px}
+.how ol{margin:0;padding:0 18px 6px 38px}
+.how li{margin:10px 0}
+.how p{margin:0 14px 14px;font-size:15px;color:var(--soft)}
+.en{color:var(--soft);font-size:14px}
+</style>
+<main class="band"><div class="wrap main">
+<form class="form" id="form" autocomplete="off">
+
+  <fieldset>
+    <legend>Lister i Google Sheets</legend>
+    <p class="hint">Indsæt linket fra browserens adresselinje eller fra <i>Publicér på nettet</i>. Siden laver det selv om til et link, LetSpær kan læse.</p>
+    <div id="lists"></div>
+    <details class="how" id="publicer">
+      <summary>Vejledning: sådan publicerer I arket</summary>
+      <ol>
+        <li><b>Fil → Del → Publicér på nettet</b> <span class="en">(File → Share → Publish to web)</span>, fanen <b>Link</b>.</li>
+        <li>Vælg <b>den fane</b>, listen står på, i første rullemenu, ikke "Hele dokumentet". Hver fane får sit eget link; det er <code>gid=</code> i linket, der viser hvilken.</li>
+        <li>Vælg <b>Kommaseparerede værdier (.csv)</b> <span class="en">(Comma-separated values)</span> i anden rullemenu, og kopiér linket. Det slutter på <code>output=csv</code>. Gentag for hver liste.</li>
+        <li>Under <b>Publiceret indhold og indstillinger</b> <span class="en">(Published content and settings)</span>: vælg kun de faner, LetSpær bruger. Alt, der er valgt, kan alle med linket læse, også bemærkninger i de andre kolonner og fanernes navne.</li>
+        <li><b>Begræns adgangen til følgende</b> <span class="en">(Restrict access to the following)</span> skal være <b>slået fra</b>. LetSpær henter listen uden at være logget ind, så en begrænsning til jeres domæne gør, at Chromebooks ikke kan læse den.</li>
+        <li><b>Genpublicér automatisk, når der foretages ændringer</b> <span class="en">(Automatically republish when changes are made)</span> skal være <b>slået til</b>. Ellers ser LetSpær aldrig jeres rettelser.</li>
+        <li>Indsæt linket her, og tryk <b>Prøv linket</b>.</li>
+      </ol>
+      <p>Google opdaterer det publicerede link med op til ca. 5 minutters forsinkelse, og dertil kommer LetSpærs opdateringsinterval. Skal en rettelse slå igennem med det samme, så brug nødknappen længere nede. Arket skal ikke deles med "Alle med linket", når det er publiceret.</p>
+    </details>
+  </fieldset>
+
+  <fieldset>
+    <legend>Hvilken blokeringsliste gælder nu?</legend>
+    <div class="seg" role="radiogroup">
+      <label><input type="radio" name="sheetMode" value="daily" checked><span><b>Daglig</b><small>Den almindelige liste</small></span></label>
+      <label><input type="radio" name="sheetMode" value="exam"><span><b>Eksamen</b><small>Eksamenslisten i stedet</small></span></label>
+    </div>
+    <label class="f" for="interval">Hent listerne igen hver</label>
+    <select id="interval">
+      <option value="300000">5. minut</option><option value="600000">10. minut</option><option value="900000">15. minut</option>
+      <option value="1800000" selected>30. minut (standard)</option><option value="3600000">time</option>
+    </select>
+    <p class="hint">Fejler hentningen, beholder LetSpær den forrige liste og prøver igen efter 2, 5, 10 og 20 minutter.</p>
+  </fieldset>
+
+  <fieldset>
+    <legend>Automatisk genkendelse</legend>
+    <p class="hint">Fanger spil og proxyer, som ikke står på listen. Start gerne med <i>Kun log</i> på en ny skole, og slå blokering til, når I har set resultatet.</p>
+    <label class="f">Spil</label>
+    <div class="seg" role="radiogroup">
+      <label><input type="radio" name="game" value="block" checked><span><b>Bloker</b><small>Standard</small></span></label>
+      <label><input type="radio" name="game" value="log"><span><b>Kun log</b><small>Måler uden at blokere</small></span></label>
+      <label><input type="radio" name="game" value="off"><span><b>Fra</b><small>Ingen analyse</small></span></label>
+    </div>
+    <label class="f">Proxyer (Ultraviolet, Scramjet, Bare-Mux)</label>
+    <div class="seg" role="radiogroup">
+      <label><input type="radio" name="proxy" value="block" checked><span><b>Bloker</b><small>Lukker fanen</small></span></label>
+      <label><input type="radio" name="proxy" value="log"><span><b>Kun log</b><small>Registrerer</small></span></label>
+      <label><input type="radio" name="proxy" value="off"><span><b>Fra</b><small>Ingen detektion</small></span></label>
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend>AI i søgeresultater</legend>
+    <div class="seg" role="radiogroup">
+      <label><input type="radio" name="ai" value="enabled" checked><span><b>Skjul AI</b><small>AI-oversigter og AI-tilstand på Google, Bing og Ecosia</small></span></label>
+      <label><input type="radio" name="ai" value="strict"><span><b>Streng</b><small>Kun Googles Web-visning; også faktabokse og lommeregner forsvinder</small></span></label>
+      <label><input type="radio" name="ai" value="disabled"><span><b>Fra</b><small>Ingen AI-filtrering</small></span></label>
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend>Blokeringsside</legend>
+    <div class="seg" role="radiogroup">
+      <label><input type="radio" name="page" value="internal" checked><span><b>LetSpærs egen</b><small>Standard</small></span></label>
+      <label><input type="radio" name="page" value="external"><span><b>Jeres egen side</b><small>Fx en side på skolens intranet</small></span></label>
+    </div>
+    <div id="extBox" hidden>
+      <label class="f" for="pageUrl">Adresse på jeres blokeringsside</label>
+      <input type="url" id="pageUrl" placeholder="https://…">
+    </div>
+  </fieldset>
+
+  <fieldset>
+    <legend>Fejlsøgning og nødknap</legend>
+    <label class="chk"><input type="checkbox" id="debug"><span><b>Fejlsøgning</b><br><span class="hint">Viser point og signaler på blokeringssiden og via LetSpær-ikonet. Kun til test, ikke til elevernes maskiner.</span></span></label>
+    <label class="chk"><input type="checkbox" id="refresh"><span><b>Nødknap: hent listerne nu</b><br><span class="hint">Tilføjer <code>refreshNow</code> med tidspunktet lige nu. Når politikken gemmes, henter alle enheder listerne inden for 30–90 sekunder. Næste gang: lav siden om, så tidspunktet skifter.</span></span></label>
+  </fieldset>
+
+  <details>
+    <summary class="btn" style="display:inline-flex;align-items:center">Indlæs en eksisterende politik</summary>
+    <label class="f" for="paste">Sæt jeres nuværende politik ind (med eller uden <code>Value</code>)</label>
+    <textarea id="paste" spellcheck="false"></textarea>
+    <div class="row"><button type="button" class="btn" id="load">Indlæs</button><span class="tag" id="loadMsg" role="status"></span></div>
+  </details>
+</form>
+
+<style>
+.out{position:sticky;top:16px;display:grid;gap:12px}
+@media(max-width:900px){.out{position:static}}
+.sign{background:var(--deep);color:#fff;border-radius:14px;overflow:hidden}
+.sign-h{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:14px 16px 12px}
+.sign-h h2{margin:0;font-size:22px;line-height:1.1}
+.tabs{display:flex;gap:6px}
+.tabs button{min-height:40px;padding:6px 12px;border-radius:8px;border:1px solid #ffffff66;background:transparent;color:#fff;cursor:pointer}
+.tabs button[aria-pressed=true]{background:#fff;color:var(--deep);font-weight:600}
+.stripe{height:10px;background:repeating-linear-gradient(-45deg,var(--red) 0 14px,#fff 14px 28px)}
+pre#json{margin:0;padding:16px;background:var(--code);color:#d9f0ff;font:14px/1.5 ui-monospace,Consolas,monospace;overflow:auto;max-height:min(62vh,640px);white-space:pre}
+.acts{display:flex;gap:10px;flex-wrap:wrap;padding:12px 16px 16px;background:var(--code)}
+.acts .btn{border-color:#ffffff88;color:#fff;background:transparent}
+.acts .btn.main-b{background:#fff;color:var(--deep);border-color:#fff}
+.warn{margin:0;padding:0;list-style:none;display:grid;gap:6px}
+.warn li{padding:10px 12px;border-radius:8px;background:var(--panel);border-left:4px solid var(--red);font-size:15px}
+.warn li.ok{border-left-color:var(--ok)}
+</style>
+<aside class="out" aria-label="Færdig politik">
+  <div class="sign">
+    <div class="sign-h">
+      <h2>Politik til LetSpær</h2>
+      <div class="tabs"><button type="button" id="tAdmin" aria-pressed="true">Google Admin</button><button type="button" id="tPlain" aria-pressed="false">Ren JSON</button></div>
+    </div>
+    <div class="stripe"></div>
+    <pre id="json" tabindex="0"></pre>
+    <div class="acts">
+      <button type="button" class="btn main-b" id="copy">Kopiér</button>
+      <button type="button" class="btn" id="save">Gem som .json</button>
+      <span id="copyMsg" role="status" style="align-self:center;color:#d9f0ff"></span>
+    </div>
+  </div>
+  <ul class="warn" id="warn"></ul>
+</aside>
+</div></main>
+
+<style>
+.guide{background:var(--panel);border-top:1px solid var(--line)}
+.cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px}
+@media(max-width:900px){.cols{grid-template-columns:minmax(0,1fr)}}
+.guide h2{margin:0 0 10px;font-size:22px;line-height:1.15}
+.guide ol,.guide ul{margin:0;padding-left:22px}
+.guide li{margin:6px 0}
+.foot{font-size:14px;color:var(--soft)}
+</style>
+<section class="band guide">
+  <div class="wrap cols">
+    <div>
+      <h2>Sådan laver I arket</h2>
+      <ol>
+        <li>Én adresse pr. række i kolonne A, fx <code>spilbyen.dk</code> eller <code>youtube.com/shorts</code>. Uden https:// og www.</li>
+        <li><code>poki.*</code> rammer alle landedomæner. Andre stjerner virker ikke.</li>
+        <li>Adresser med <code>?</code> eller <code>#</code> springes over, fordi de ville blokere mere end tiltænkt.</li>
+        <li>En overskrift som "Adresse" i række 1 springes selv over.</li>
+        <li>Publicér hver fane som CSV: se <a href="#publicer" id="toHow">vejledningen</a> under listerne. Det er den sikreste måde. <i>Alle med linket kan se</i> virker også.</li>
+      </ol>
+    </div>
+    <div>
+      <h2>Sådan sætter I den ind</h2>
+      <ol>
+        <li>Log ind på admin.google.com.</li>
+        <li>Gå til <i>Enheder → Chrome → Apps og udvidelser → Brugere og browsere</i>.</li>
+        <li>Vælg organisationsenheden til venstre, og klik på LetSpær.</li>
+        <li>Sæt den kopierede tekst ind i <i>Politik for udvidelse</i>, og tryk Gem.</li>
+        <li>Enhederne får den nye politik inden for få minutter. Med nødknappen henter de listerne med det samme bagefter.</li>
+      </ol>
+    </div>
+    <div>
+      <h2>Gode råd</h2>
+      <ul>
+        <li>Undervisningslisten undtager sider fra den automatiske genkendelse. Læg skolens faglige spil og værktøjer der.</li>
+        <li>Brug <i>Kun log</i> og fejlsøgning på en testgruppe først, og se på LetSpær-ikonet, hvad der ville være blokeret.</li>
+        <li>Eksamen: skift til <i>Eksamen</i> her, kopiér igen, og gem. Husk at skifte tilbage.</li>
+      </ul>
+      <p class="foot">LetSpær er MIT-licenseret. Kildekode og vejledning: <a href="https://github.com/AAK-BU-Digi/LetSp-r">github.com/AAK-BU-Digi/LetSp-r</a></p>
+    </div>
+  </div>
+</section>
+
+<script>
+{
+const LISTS = [
+  { key: 'dailyCsvUrl', name: 'Blokeringsliste, daglig', hint: 'Sider der altid er spærret.' },
+  { key: 'examCsvUrl', name: 'Blokeringsliste, eksamen', hint: 'Bruges i stedet for den daglige, når eksamen er valgt.' },
+  { key: 'educationCsvUrl', name: 'Undervisningsressourcer', hint: 'Sider der aldrig vurderes som spil eller proxy.' }
+];
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let admin = true, refreshStamp = '';
+
+$('#lists').innerHTML = LISTS.map(l => `
+  <label class="f" for="${l.key}">${l.name}</label>
+  <input type="url" id="${l.key}" value="" placeholder="https://docs.google.com/spreadsheets/…" spellcheck="false">
+  <div class="norm" id="${l.key}-norm"></div>
+  <div class="row"><button type="button" class="btn" data-test="${l.key}">Prøv linket</button><span class="tag">${l.hint}</span></div>
+  <div class="stat" id="${l.key}-stat" role="status"></div>`).join('');
+
+// Google Sheets-links → et link, der giver CSV
+function normalize(raw) {
+  let s = (raw || '').trim();
+  if (!s) return { url: '', note: '' };
+  if (!/^[a-z]+:/i.test(s) && /^[\w-]+(\.[\w-]+)+(\/|$)/.test(s)) s = 'https://' + s;
+  let u;
+  try { u = new URL(s); } catch (e) { return { url: '', note: 'Det ligner ikke en webadresse.', bad: true }; }
+  if (!/^https?:$/.test(u.protocol)) return { url: '', note: 'Adressen skal begynde med https://', bad: true };
+  if (u.hostname !== 'docs.google.com' || !u.pathname.startsWith('/spreadsheets/')) return { url: u.href, note: 'Bruges som den er (ikke et Google Sheets-link).' };
+  const gidFrom = () => u.searchParams.get('gid') || ((u.hash.match(/gid=(\d+)/) || [])[1]) || '0';
+  const pub = u.pathname.match(/^\/spreadsheets\/d\/e\/([^/]+)\/pub(?:html)?/);
+  if (pub) {
+    const out = `https://docs.google.com/spreadsheets/d/e/${pub[1]}/pub?gid=${gidFrom()}&single=true&output=csv`;
+    return { url: out, note: out === s ? 'Publiceret CSV-link. Det er den sikreste form.' : 'Publiceret link, lavet om til CSV.' };
+  }
+  const id = u.pathname.match(/^\/spreadsheets\/d\/([^/]+)/);
+  if (id) return { url: `https://docs.google.com/spreadsheets/d/${id[1]}/export?format=csv&gid=${gidFrom()}`, note: 'Delingslink, lavet om til CSV. Arket skal være delt med "Alle med linket kan se". Tjek med "Prøv linket".' };
+  return { url: u.href, note: 'Ukendt slags Google Sheets-link.', bad: true };
+}
+
+// Samme regler som LetSpær bruger, når listen læses (background.js: parseEntry)
+function parseEntry(raw) {
+  let s = raw.replace(/["']/g, '').trim().toLowerCase();
+  if (!s) return null;
+  s = s.replace(/^https?:\/\//, '').replace(/^\*\./, '').replace(/^www\./, '').replace(/[?#]+$/, '');
+  if (/[?#]/.test(s)) return { params: true };
+  s = s.replace(/\/+$/, '');
+  const w = s.match(/^([^/]+?)\.\*(\/.*)?$/);
+  const host = w ? w[1] : s.split('/')[0];
+  const path = w ? (w[2] || '') : s.slice(host.length);
+  if (!host || host.includes('*') || path.includes('*')) return null;
+  if (!w && !host.includes('.')) return null;
+  try { const h = new URL('http://' + host + path).hostname; if (!/^[a-z0-9.-]+$/.test(h)) return null; } catch (e) { return null; }
+  return { text: s };
+}
+function firstField(line) {
+  if (!line.startsWith('"')) return line.split(',')[0];
+  let out = '';
+  for (let i = 1; i < line.length; i++) { if (line[i] === '"') { if (line[i + 1] === '"') { out += '"'; i++; } else break; } else out += line[i]; }
+  return out;
+}
+
+async function test(key) {
+  const st = $('#' + key + '-stat');
+  const n = normalize($('#' + key).value);
+  st.className = 'stat show';
+  if (!n.url) { st.classList.add('bad'); st.textContent = n.note || 'Feltet er tomt.'; return; }
+  st.textContent = 'Henter …';
+  try {
+    const r = await fetch(n.url, { cache: 'no-cache' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const type = (r.headers.get('content-type') || '').toLowerCase(), text = await r.text();
+    if (type.includes('text/html') || text.trimStart().startsWith('<')) {
+      st.classList.add('bad');
+      st.textContent = 'Svaret er en webside og ikke en liste. Arket er ikke publiceret eller delt med "Alle med linket", eller fanen findes ikke.';
+      return;
+    }
+    const ok = [], seen = new Set(), skipped = [], params = [];
+    for (const line of text.split(/\r?\n/)) for (const raw of firstField(line.trim()).split(/[\s,;]+/)) {
+      if (!raw) continue;
+      const e = parseEntry(raw);
+      if (e && e.params) params.push(raw); else if (!e) skipped.push(raw); else if (!seen.has(e.text)) { seen.add(e.text); ok.push(e.text); }
+    }
+    st.classList.add(params.length ? 'bad' : 'good');
+    st.innerHTML = `<b>${ok.length} adresser</b> læst${skipped.length ? `, ${skipped.length} linjer sprunget over (ikke adresser)` : ''}.` +
+      (ok.length ? `<ul>${ok.slice(0, 6).map(x => `<li><code>${esc(x)}</code></li>`).join('')}${ok.length > 6 ? '<li>…</li>' : ''}</ul>` : '') +
+      (params.length ? `<p style="margin:8px 0 0">${params.length} adresse(r) med ? eller # springes over af LetSpær: ${params.slice(0, 3).map(x => `<code>${esc(x)}</code>`).join(', ')}. Skriv dem uden parametre.</p>` : '');
+  } catch (e) {
+    st.classList.add('bad');
+    st.textContent = 'Kunne ikke hente listen herfra (' + (e.message || 'netværksfejl') + '). Tjek at arket er publiceret eller delt med "Alle med linket". Åbnes værktøjet inde i Claude, kan testen ikke hente noget; åbn det fra GitHub Pages.';
+  }
+}
+
+const radio = (name) => (document.querySelector(`input[name=${name}]:checked`) || {}).value;
+function build() {
+  const p = {};
+  const urls = {};
+  for (const l of LISTS) {
+    const n = normalize($('#' + l.key).value);
+    urls[l.key] = n;
+    $('#' + l.key + '-norm').textContent = n.url && n.url !== $('#' + l.key).value.trim() ? 'Bruges som: ' + n.url : (n.note && n.bad ? n.note : '');
+  }
+  p.sheetMode = radio('sheetMode');
+  if (urls.dailyCsvUrl.url) p.dailyCsvUrl = urls.dailyCsvUrl.url;
+  if (urls.examCsvUrl.url) p.examCsvUrl = urls.examCsvUrl.url;
+  if (urls.educationCsvUrl.url) p.educationCsvUrl = urls.educationCsvUrl.url;
+  p.updateInterval = Number($('#interval').value);
+  p.gameDetectionMode = radio('game');
+  p.proxyDetectionMode = radio('proxy');
+  p.aiBlockMode = radio('ai');
+  p.blockedPageMode = radio('page');
+  $('#extBox').hidden = p.blockedPageMode !== 'external';
+  if (p.blockedPageMode === 'external' && $('#pageUrl').value.trim()) p.blockedPageUrl = $('#pageUrl').value.trim();
+  p.debugLogging = $('#debug').checked ? 'enabled' : 'disabled';
+  if ($('#refresh').checked) {
+    if (!refreshStamp) { const d = new Date(), z = (x) => String(x).padStart(2, '0'); refreshStamp = `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}`; }
+    p.refreshNow = refreshStamp;
+  } else refreshStamp = '';
+
+  const shown = admin ? Object.fromEntries(Object.entries(p).map(([k, v]) => [k, { Value: v }])) : p;
+  $('#json').textContent = JSON.stringify(shown, null, 2);
+
+  const w = [];
+  if (!p.dailyCsvUrl) w.push('Der er ingen daglig blokeringsliste. LetSpær blokerer så kun med den automatiske genkendelse.');
+  if (p.sheetMode === 'exam' && !p.examCsvUrl) w.push('Eksamen er valgt, men der er ingen eksamensliste: så blokeres ingen sider fra listen.');
+  if (p.sheetMode === 'exam') w.push('Eksamen er valgt. Husk at skifte tilbage til Daglig efter eksamen.');
+  if (p.blockedPageMode === 'external' && !p.blockedPageUrl) w.push('Skriv adressen på jeres egen blokeringsside, ellers bruges LetSpærs egen.');
+  if (p.debugLogging === 'enabled') w.push('Fejlsøgning er slået til. Brug den kun til test, ikke på elevernes maskiner.');
+  for (const l of LISTS) if (urls[l.key].bad) w.push(l.name + ': ' + urls[l.key].note);
+  $('#warn').innerHTML = w.length ? w.map(x => `<li>${esc(x)}</li>`).join('') : '<li class="ok">Politikken er klar til Google Admin.</li>';
+  try { localStorage.setItem('letspaer-politik', JSON.stringify(p)); } catch (e) {}
+  return p;
+}
+
+function apply(p) {
+  for (const l of LISTS) if (l.key in p) $('#' + l.key).value = p[l.key] || '';
+  const set = (name, v) => { const el = document.querySelector(`input[name=${name}][value="${v}"]`); if (el) el.checked = true; };
+  if (p.sheetMode) set('sheetMode', p.sheetMode);
+  if (p.gameDetectionMode) set('game', p.gameDetectionMode);
+  if (p.proxyDetectionMode) set('proxy', p.proxyDetectionMode);
+  if (p.aiBlockMode) set('ai', p.aiBlockMode);
+  if (p.blockedPageMode) set('page', p.blockedPageMode);
+  if (p.blockedPageUrl) $('#pageUrl').value = p.blockedPageUrl;
+  if (p.updateInterval) { const v = String(Math.max(300000, Number(p.updateInterval))); const o = [...$('#interval').options].find(x => x.value === v); if (o) $('#interval').value = v; else { $('#interval').add(new Option(`${Math.round(v / 60000)}. minut`, v)); $('#interval').value = v; } }
+  if (p.debugLogging) $('#debug').checked = p.debugLogging === 'enabled';
+  $('#refresh').checked = false;
+}
+
+$('#toHow').addEventListener('click', () => { $('#publicer').open = true; });
+$('#form').addEventListener('input', build);
+$('#form').addEventListener('change', build);
+$('#form').addEventListener('submit', (e) => e.preventDefault());
+$('#lists').addEventListener('click', (e) => { const k = e.target.dataset && e.target.dataset.test; if (k) test(k); });
+$('#tAdmin').addEventListener('click', () => { admin = true; $('#tAdmin').setAttribute('aria-pressed', 'true'); $('#tPlain').setAttribute('aria-pressed', 'false'); build(); });
+$('#tPlain').addEventListener('click', () => { admin = false; $('#tPlain').setAttribute('aria-pressed', 'true'); $('#tAdmin').setAttribute('aria-pressed', 'false'); build(); });
+$('#copy').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText($('#json').textContent); $('#copyMsg').textContent = 'Kopieret.'; }
+  catch (e) { const r = document.createRange(); r.selectNodeContents($('#json')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); $('#copyMsg').textContent = 'Markeret: tryk Ctrl+C.'; }
+});
+$('#save').addEventListener('click', () => {
+  try {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([$('#json').textContent], { type: 'application/json' }));
+    a.download = 'letspaer-politik.json'; document.body.appendChild(a); a.click(); a.remove();
+    $('#copyMsg').textContent = 'Gemt, hvis browseren tillader det. Ellers brug Kopiér.';
+  } catch (e) { $('#copyMsg').textContent = 'Kunne ikke gemme her. Brug Kopiér.'; }
+});
+$('#load').addEventListener('click', () => {
+  try {
+    const raw = JSON.parse($('#paste').value);
+    const p = Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, v && typeof v === 'object' && 'Value' in v ? v.Value : v]));
+    apply(p); build(); $('#loadMsg').textContent = 'Indlæst.';
+  } catch (e) { $('#loadMsg').textContent = 'Kunne ikke læse teksten som JSON.'; }
+});
+
+try { const saved = JSON.parse(localStorage.getItem('letspaer-politik') || 'null'); if (saved) apply(saved); } catch (e) {}
+build();
+}
+</script>
+</body>
+</html>
