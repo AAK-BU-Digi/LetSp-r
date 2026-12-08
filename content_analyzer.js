@@ -231,7 +231,7 @@ const GAME_NAMES_TEST = new RegExp(GAME_NAMES_SOURCE, 'iu');     // Til at tjekk
 
 // Afgørende: ord og navne, der stort set kun bruges af sider, der skal omgå skolens filter
 const OBFUSCATED_WORDS = ['g4mes', 'gam3s', 'g4m3s', 'gmes', 'g mes', 'unbl0cked', 'unbl cked', 'unblocke', 'pr0xy', 'pr xy', 'g4me'];
-const UNBLOCKED_BRANDS = ['classroom 6x', 'games 66', 'games 67', 'games 76', 'games 77', 'games 99', 'games 911',
+const UNBLOCKED_BRANDS = ['classroom 6x', 'classroom6x', 'games 66', 'games 67', 'games 76', 'games 77', 'games 99', 'games 911',
   'tyrone\'s unblocked', 'unblocked 66', 'unblocked 76', 'unblocked 77', 'ubg 66', 'ubg 76', 'ubg 100', 'freezenova'];
 
 // Indhold: SEO-fraser, som spilportaler skriver til søgemaskinerne. Generiske fraser som
@@ -421,6 +421,8 @@ function analyzeGame() {
     const menu = Array.from(document.querySelectorAll('a'), a => (a.textContent || '').toLowerCase()).join(' | ');
     const hit = OBFUSCATED_WORDS.find(w => containsWholeWord(menu, w));
     if (hit) add(decisive, `Sløret ord i menuen: "${hit}"`, 0);
+    // "Unblocked" i menuen på et Google Site: skolers sider skriver ikke det ord
+    else if (containsWholeWord(menu, 'unblocked')) add(decisive, '"Unblocked" i menuen på Google Sites', 0);
   }
   const brand = UNBLOCKED_BRANDS.find(b => containsWholeWord(seoText, b) || containsWholeWord(urlText, b));
   if (brand) add(decisive, `Kendt omgåelsesportal: "${brand}"`, 0);
