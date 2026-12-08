@@ -1,116 +1,78 @@
-LetSpær - Spærring af irrelevante sider i elevernes browser
+# LetSpær
 
-Når din extension er blevet udgivet, skal du tildele den til brugerne i Googles Administraion. Du skal angive JSON-config som kan ses i eksemplet (example-json-adminmodul.json), se muligheder nedenfor.
+LetSpær er en Chrome-udvidelse, der mindsker forstyrrelser på elevernes Chromebooks og Chrome-browsere. Den spærrer sider, som skolen har valgt fra, og den finder selv browserspil og proxyer, der ikke står på nogen liste. Udvidelsen styres centralt af skolens it-administration via Google Admin, og eleverne kan ikke slå den fra.
 
-**Politikværktøj:** `docs/index.html` er en side, der laver politikken til Google Admin ud fra et par felter, laver Google Sheets-links om til CSV-links og kan teste, om et ark kan læses. Slå GitHub Pages til for mappen `docs` (Settings → Pages → Branch: main, /docs), så ligger værktøjet på `https://aak-bu-digi.github.io/LetSp-r/`.
+**Lav jeres opsætning med [politikværktøjet](https://aak-bu-digi.github.io/LetSp-r/).** LetSpær findes i [Chrome Web Store](https://chromewebstore.google.com/detail/aonofipbhhgnbokehpfpfjpnmefnfdla).
 
-  "sheetMode": "daily" eller "exam".  Der er fx. blokkeret for AI-værktøjer ifm. prøverne jf. BUVM.
-  
-  "dailyCsvUrl": Adressen til offentlig CSV-fil med adresser. 
-  
-  "examCsvUrl": Adressen til offentlig CSV-fil med adresser.
-  
-  "blockedPageMode": "internal" eller "external". Hvis du vil bruge den indbyggede kan du bruge den eller lave din egen - det er "internal". Du kan også pege på en offentlig hjemmeside, det er "external"
+## Hvad er LetSpær?
 
-  "blockedPageUrl": Ved brug af External, angives adressen her.
-  
-  "updateInterval": Hvor ofte skal CSV-filerne hentes, i millisekunder: 300000 = 5 minutter, 600000 = 10 minutter, 1800000 = 30 minutter (standard). Med mange tusinde enheder bør intervallet ikke være for kort, da hver opdatering henter listerne fra Google Sheets. Mindste værdi er 300000 (5 minutter); lavere værdier hæves automatisk. Fejler hentningen af en liste, beholdes den sidst hentede, og LetSpær prøver igen efter 2, 5, 10 og 20 minutter i stedet for at vente et helt interval.
+Et lille værktøj, der understøtter arbejdsroen i timerne. LetSpær er ikke et overvågningsværktøj og ikke en erstatning for et netværksfilter. Den registrerer ikke, hvad eleverne laver, og den sender intet om dem nogen steder hen.
 
-  "aiBlockMode": Styrer AI-filteret på Google, Bing og Ecosia.
-    - "enabled" (standard): Skjuler AI-oversigter og knapper til AI-tilstand, og sender Googles AI-tilstand (udm=50, /ai og /aimode) videre til almindelig søgning, før siden indlæses. Filteret skjuler kun det, der med sikkerhed er AI-indhold, og aldrig søgefeltet eller almindelige søgeresultater. Knapper og overskrifter genkendes på dansk, engelsk, svensk, norsk og tysk.
-    - "strict": Som "enabled", og desuden vises alle Google-søgninger i Googles "Web"-visning (udm=14), hvor Google slet ikke viser AI-oversigter. Det sker i netværket og virker, uanset hvordan Google ændrer sine sider. Prisen er, at resultaterne kun er almindelige links: faktabokse, lommeregner, oversættelse, billedrækker og lignende forsvinder også. Billed-, nyheds- og videosøgning virker som normalt.
-    - "disabled": AI-filteret er slået fra.
-  Blokeringslisten har altid forrang: blokerer en liste fx Google under en prøve, kan det ikke omgås via AI-filteret.
+Den vigtigste del af arbejdet foregår stadig i klasserummet: lærerens tilstedeværelse, klare aftaler og en undervisning, der fanger eleverne. LetSpær kan fjerne de mest oplagte fristelser, men den kan ikke skabe fokus alene. Elever, der vil uden om, vil i perioder finde nye veje.
 
-  "educationCsvUrl": Adressen til offentlig CSV-fil med tjenester, som er relevante i undervisningen. Tjenesterne undtages fra al automatisk analyse – i dag spil-detektionen, og fremover også andre automatiske blokeringer (fx webbutikker eller chatrouletter). Listen hentes med samme interval som blokeringslisten. Den påvirker ikke blokeringslisten: står en tjeneste på begge lister, bliver den blokeret.
+## Hvad kan LetSpær spærre for?
 
-  Der er ingen indbygget liste i koden. Filen undervisningstjenester-start.csv indeholder de skoletjenester, som tidligere var indbygget, og kan indsættes direkte i jeres ark.
+- **Sider på jeres egen liste.** I skriver adresserne i et Google Sheet, fx `tiktok.com`, `youtube.com/shorts` eller `zalando.*` for alle landevarianter. Ændringer slår igennem på enhederne inden for den tid, I har valgt (standard 30 minutter), eller med det samme via nødknappen.
+- **En eksamensliste.** En særskilt liste, fx med AI-værktøjer, der bruges under prøver i stedet for den daglige.
+- **Browserspil, der ikke står på listen.** LetSpær genkender spil på sidens indhold og teknik: spilmotorer, store spillærreder, spilportaler og kendte omgåelsessider ("unblocked games"). Hver blokering har en forklaring, som kan ses, når fejlsøgning er slået til.
+- **Proxyer**, som elever bruger til at komme uden om filteret (fx Ultraviolet og Scramjet).
+- **AI i søgemaskiner.** AI-oversigter og AI-tilstand på Google, Bing og Ecosia skjules, mens almindelig søgning virker som normalt.
+- **Omveje via Google Oversæt.** En side på listen kan ikke åbnes gennem Google Oversæt.
 
-  "gameDetectionMode": "block" (standard), "log" eller "off". Styrer den automatiske spil-detektion:
-    - "block" blokerer sider, der opfylder en af spilreglerne (se "Sådan genkendes et spil" nedenfor).
-    - "log" analyserer uden at blokere. Med debugLogging viser LetSpær-ikonet "Ville være blokeret", så en ny version af detektionen kan afprøves uden at forstyrre undervisningen.
-    - "off" slår analysen helt fra. Bruges som nødbremse, hvis detektionen blokerer noget vigtigt; virker på få minutter uden ny version i Chrome Web Store.
-  Blokeringslisten og AI-blokeringen påvirkes ikke af denne indstilling.
+En liste over undervisningstjenester undtager skolens faglige sider og spil fra den automatiske genkendelse, fx Blooket, GeoGebra eller et undervisningsspil, I har valgt.
 
-  "proxyDetectionMode": "block" (standard), "log" eller "off". Styrer genkendelsen af web-proxyer (Ultraviolet, Scramjet og Bare-Mux), som elever bruger til at komme uden om filteret. "block" lukker hele fanen. "log" registrerer uden at blokere. "off" slår genkendelsen fra. Indstillingen er uafhængig af gameDetectionMode.
+## Hvad kan LetSpær ikke?
 
-  "refreshNow": Nødknap. Når værdien ændres (fx til dags dato og klokkeslæt: "2026-11-26 09:15"), henter alle enheder listerne igen inden for 30–90 sekunder efter at have modtaget politikken, i stedet for at vente på updateInterval. Bruges fx når en fejl i blokeringslisten skal rettes hurtigt. Hvor hurtigt politikken når frem, afhænger af Chrome. Google opdaterer desuden selv publicerede ark med nogle minutters forsinkelse, så ret arket først og vent et par minutter, før refreshNow ændres.
+- Den virker kun i Chrome og på Chromebooks, hvor udvidelsen er installeret via Google Admin. Den virker ikke i apps, på telefoner eller i andre browsere.
+- Den genkender ikke alle spil. Nye spilsider dukker op hver dag. Den automatiske genkendelse fanger mange, men ikke alle, og listen er stadig det vigtigste redskab.
+- Den kan ikke vurdere, om en side er god eller dårlig undervisning. Det afgør I selv med listerne, fx om skak eller et bestemt læringsspil skal være åbent.
+- Den logger ikke elevernes færden og kan ikke bruges til at se, hvad en elev har lavet.
 
-  "debugLogging": "enabled" eller "disabled" (standard). Til fejlsøgning. Når den er slået til:
-    - LetSpær logger i Chromes konsol (ellers logges kun fejl).
-    - Blokeringssiden viser den regel og de signaler, der førte til blokeringen.
-    - Et klik på LetSpær-ikonet viser den aktuelle sides indholds- og tekniske point, hvilken regel der er opfyldt, og signalerne – også når siden ikke er blokeret, og for blokerede iframes på siden.
-  Intet sendes nogen steder hen. Slå den kun til for afgrænsede test-grupper. Når den er slået fra, gør et klik på ikonet ingenting, og eleverne kan ikke se point eller signaler nogen steder.
+## Hvordan oplever eleverne den?
 
-Anbefalet opsætning i produktion
+Det meste af tiden mærker eleverne den ikke. Åbner en elev en spærret side, vises en side med teksten "Hov! Siden er blokeret" og en kort forklaring om arbejdsro i timerne. I kan også vise jeres egen blokeringsside. Et spil, der er indlejret på en anden side, lukkes for sig selv, mens resten af siden står. AI-oversigterne i søgemaskinerne er der bare ikke.
 
-  "gameDetectionMode": "block" – spil-detektionen blokerer.
-  "proxyDetectionMode": "block" – proxyer lukkes.
-  "debugLogging": "disabled" – ingen logning og ingen popup på ikonet. Slå den kun til for afgrænsede test-grupper.
-  "aiBlockMode": "enabled" – eller "strict" for grupper, hvor faktabokse og lommeregner i Google ikke er nødvendige.
-  "updateInterval": 1800000 (30 minutter) eller mere ved mange tusinde enheder.
-  "refreshNow" bruges som nødknap, hvis en fejl i en liste skal rettes hurtigt.
+Eleverne kan ikke slå udvidelsen fra, og de kan ikke se point eller signaler. Det kan kun en testgruppe med fejlsøgning slået til.
 
-Blokeringslisten gennem Google Oversæt
+## Hvordan bruges den i dagligdagen?
 
-  Google Oversæt kan vise en hel webside oversat på en adresse som www-poki-com.translate.goog. Uden særlig håndtering kunne alt på blokeringslisten tilgås den vej. LetSpær afkoder de oversatte adresser og blokerer dem, der står på blokeringslisten, også underdomæner, wildcards og stier. Blokeringssiden viser fx "poki.com via Google Oversæt". Oversættelse af alle andre sider virker som normalt, og sider på listen over undervisningstjenester er også godkendt, når de læses gennem Google Oversæt.
+- **Fagkonsulenten eller en it-ansvarlig vedligeholder listerne** i Google Sheets. Der er ingen ny version eller udrulning, når en adresse tilføjes.
+- **Ved prøver** skifter I til eksamenslisten i politikken og tilbage bagefter.
+- **Blokerer den noget, den ikke skal,** så tilføjer I siden til undervisningslisten. I en nødsituation kan den automatiske genkendelse slås fra eller sættes til "kun log" på få minutter.
 
-Sådan genkendes et spil
+## Hvordan laver jeg opsætningen?
 
-  Spil-detektionen deler signalerne i to slags: INDHOLD (siden handler om spil: spilnavne, spilord, SEO-fraser som "free online games", spilkataloger) og TEKNIK (der kører et spil: spilmotor, stort lærred, låst mus). En side blokeres efter en af fem regler:
-    1. Afgørende signal: "unblocked" sammen med spilord, sløret stavning som "g4mes", kendte omgåelsesportaler, en fane forklædt som en Google-tjeneste, en emulator til konsolspil (også når siden henter en ROM-fil), en spildistributørs SDK eller et indlejret vindue fra en spilserver (fx GameDistribution, Poki, CrazyGames, itch.io, Unity Play, Newgrounds, Kongregate, Yandex Games).
-    2. Indhold og teknik: mindst 3 point af hver.
-    3. Et spil kører: spilmotor eller låst mus sammen med et lærred, der fylder mindst 30 % af rammen.
-    4. Spilportal: mindst 7 indholdspoint, heraf et portaltegn (SEO-spilfrase, katalog af spil eller spilord i meta keywords). På Google Sites er tre kendte spil i menuen nok.
-    5. Stort spilkatalog: mindst 10 kendte spil eller mindst 150 links til spilsider på siden.
-  Spilmotoren genkendes på sidens egne variabler, på scriptnavne og på de filer, siden henter (fx Unitys .unityweb- og Build-filer, Godots .pck og GameMakers html5game), så et spil også fanges, mens det stadig indlæses. Billeder og stylesheets tæller ikke. Lærreder og indlejrede vinduer findes også inde i webkomponenter (shadow DOM), og spil i rammer med blob:- og data:-adresser analyseres også.
-  Indhold uden portaltegn (en anmeldelse, en nyhed om et spil) eller teknik alene (en simulering, en grafregner) blokerer ikke. Siden analyseres igen, når den ændrer sig, så en portal, der skifter til et spil uden at indlæse en ny side, fanges også.
+1. **Lav arkene** i Google Sheets: en daglig blokeringsliste, eventuelt en eksamensliste og en liste over undervisningstjenester. Én adresse pr. række i kolonne A. [undervisningstjenester-start.csv](undervisningstjenester-start.csv) kan bruges som udgangspunkt.
+2. **Publicér arkene som CSV** (Fil → Del → Publicér på nettet). Politikværktøjet har en vejledning, der kan foldes ud.
+3. **Lav politikken** i [politikværktøjet](https://aak-bu-digi.github.io/LetSp-r/), og test arkene med "Prøv linket".
+4. **Installér LetSpær** for jeres organisationsenhed i Google Admin (Enheder → Chrome → Apps og udvidelser → Brugere og browsere). Tilføj den fra [Chrome Web Store](https://chromewebstore.google.com/detail/aonofipbhhgnbokehpfpfjpnmefnfdla) eller med ID'et `aonofipbhhgnbokehpfpfjpnmefnfdla`, vælg "Tving installation", og sæt politikken ind under "Politik for udvidelse".
+5. **Start gerne med "Kun log"** for spil- og proxygenkendelsen på en testgruppe med fejlsøgning slået til, og slå blokering til, når I har set resultatet.
 
-Spil-detektion og spil i iframes
+Alle indstillinger og listernes præcise format står i [TEKNIK.md](TEKNIK.md).
 
-  Finder spil-detektionen et spil i en iframe, lukkes normalt kun iframen, og resten af siden står. Ligger siden på et gratis hotel, hvor spilportaler typisk ligger (sites.google.com, github.io, gitlab.io, netlify.app, vercel.app, pages.dev, cloudfront.net og Amazon S3), lukkes hele fanen, fordi siden omkring spillet næsten altid er en portal. Almindeligt materiale på de hoteller berøres ikke, så længe der ikke er et spil på siden. En lærerside, der indlejrer et undervisningsspil, kan undtages ved at sætte siden eller spillets domæne på listen over undervisningstjenester.
+## Hvad kan jeg forvente?
 
-  For at skåne elevernes maskiner analyseres en side kun igen, hvis den har ændret sig siden sidste analyse.
+LetSpær er udviklet af og bruges i Aarhus Kommunes skoler, og den vedligeholdes ud fra Aarhus' behov. Andre er velkomne til at bruge den, men der er ingen aftale om support, svartider eller bestemte funktioner. Den automatiske genkendelse testes løbende mod hundredvis af spil- og undervisningssider, før nye versioner udgives.
 
-Spil-detektion og søgemaskiner
+## Hvordan kan jeg komme med forslag?
 
-  Søgeresultatsider på Google, Bing, Ecosia, DuckDuckGo, Brave, Startpage og Yahoo analyseres ikke, da titlen indeholder det, der er søgt på. En søgning efter et spilnavn ville ellers ligne en spilside. Domænet skal passe præcist, og spil indlejret i en søgeside analyseres stadig hver for sig.
+Opret et [issue her på GitHub](https://github.com/AAK-BU-Digi/LetSp-r/issues), fx med:
+- en side, der bliver blokeret, selvom den ikke skal (eller omvendt), med adressen og gerne et skærmbillede
+- en idé til en forbedring
+- en fejl i dokumentationen eller politikværktøjet
 
-Format for adresser i CSV-filen
+Skriv ikke elevers navne eller andre personoplysninger i et issue.
 
-  Kun første kolonne læses. Øvrige kolonner (fx kommentarer) ignoreres, og linjer uden en gyldig adresse (fx en overskrift) springes over. En celle kan indeholde flere adresser adskilt af komma, semikolon eller mellemrum.
+## Licens
 
-  spil.dk               Blokerer spil.dk og alle subdomæner (www.spil.dk, m.spil.dk osv.)
-  *.spil.dk             Det samme som spil.dk
-  zalando.*             Blokerer alle topdomæner: zalando.dk, zalando.de, zalando.co.uk osv.
-  youtube.com/shorts    Blokerer kun den angivne sti
-  temu.*/da             Blokerer stien på alle topdomæner
+LetSpær er udgivet under [MIT-licensen](LICENSE). Alle må frit kopiere, ændre og bruge koden, også i egne løsninger og kommercielt. Det eneste krav er, at licensteksten følger med koden.
 
-  Blokeringen gælder både hele sider og indhold, der er indlejret på andre sider (iframes). Spilportaler er ofte tomme facader, der henter spillene fra få fælles kilder, fx en adresse på gitlab.io eller pages.dev. Sættes kilden på listen, forsvinder spillet fra alle facader, der bruger den. Bloker aldrig hele github.io, gitlab.io, pages.dev eller lignende gratis hoteller, da de også bruges til elevprojekter og skolesider – skriv den fulde adresse.
+## Privatliv
 
-  http://, https:// og www. fjernes automatisk, og æ, ø og å i domæner oversættes automatisk. Blokeringen gælder både http og https. Stjerner andre steder (fx *spil*) understøttes ikke og springes over.
+LetSpær analyserer siderne på elevens egen enhed og gemmer eller sender ingen oplysninger om eleven. Se [privatlivspolitikken](Privacy).
 
-  Adresser med parametre (?…) eller fragment (#…) springes over og logges som fejl i service workerens konsol. En regel kan ikke matche parametre præcist, og at fjerne dem ville gøre reglen bredere end tiltænkt: google.com/search?udm=50 ville blive til google.com/search og blokere alle søgninger. Skriv domænet eller stien uden parametre. (Googles AI-tilstand, udm=50, håndteres i forvejen af aiBlockMode.)
+## For udviklere
 
-  Fejler hentningen af CSV-filen, eller returnerer Google en HTML-side (fx fordi arket er afpubliceret), beholdes de eksisterende blokeringer. En tom liste fjerner alle CSV-blokeringer.
-
-Særligt for undervisningstjenester (educationCsvUrl)
-
-  Samme format som ovenfor. Sti-adresser er særligt nyttige til Google Sites, så man kan godkende én bestemt side uden at godkende alle Google Sites:
-
-  sites.google.com/view/klasse7a-matematik
-
-  En wildcard-adresse som scratch.* godkender kun rigtige topdomæner (scratch.dk, scratch.de, scratch.co.uk), ikke fx scratch.netlify.app, som enhver kan oprette.
-
-  Undgå at tilføje hele hostingplatforme (sites.google.com, github.io, netlify.app, vercel.app, pages.dev), da det slår den automatiske analyse fra for alle sider på platformen.
-
-  Undtagelsen gælder både når tjenesten åbnes direkte, når den er indlejret (iframe) på en anden side, og for alt der er indlejret på tjenesten.
-
-  På en ny enhed gælder undtagelserne først, når listen er hentet første gang (normalt inden for få sekunder efter installation). Fejler hentningen senere, bruges den sidst hentede liste.
-
-Udgivelse i Chrome Web Store
-
-  Byg pakken med ./package.sh fra repoets rod (virker i Git Bash, macOS, Linux og Google Cloud Shell). Kun de filer, Chrome bruger, kommer med. Scriptet stopper, hvis manifest.json henviser til en fil, der mangler, og advarer, hvis der ligger kodefiler i repoet, som ikke er med i pakken. Nye filer skal tilføjes listen i scriptet.
-
-  CHROMEWEBSTORE.md samler alt, der skal udfyldes i Chrome Web Stores udviklerkonsol: beskrivelser, formål, begrundelse for hver rettighed og svar om dataforbrug. Opdatér den sammen med privatlivspolitikken (Privacy), når rettigheder eller dataforbrug ændres.
-
+- [TEKNIK.md](TEKNIK.md): indstillinger, listeformat og reglerne for spilgenkendelse
+- [CHROMEWEBSTORE.md](CHROMEWEBSTORE.md): tekster og svar til Chrome Web Store
+- `./package.sh` bygger pakken til Chrome Web Store
