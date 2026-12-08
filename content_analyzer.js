@@ -111,6 +111,38 @@ document.addEventListener('LetSpaerMainProbe', (e) => {
   scheduleScan();
 });
 
+// Filer, siden henter. Et spil henter sine filer, før motoren har sat sine variabler, og ofte via
+// fetch, så de ikke står som <script> på siden. Kun filtyper og adresser, der næsten kun bruges af
+// spil, og billeder og stylesheets tæller ikke (en artikel kan godt vise et billede fra en spilportal).
+const GAME_FILES = [
+  [/\/build\/[^/?#]+\.(?:data|wasm|framework\.js)(?:\.(?:br|gz|unityweb))?(?:[?#]|$)/, 'engines', 'Unity'],
+  [/\.unityweb(?:[?#]|$)/, 'engines', 'Unity'],
+  [/\.pck(?:[?#]|$)/, 'engines', 'Godot'],
+  [/\/html5game\//, 'engines', 'GameMaker'],
+  [/c[23]runtime\.js/, 'engines', 'Construct'],
+  [/\.swf(?:[?#]|$)/, 'engines', 'Flash'],
+  [/\.(?:nes|smc|sfc|gba|gbc|n64|z64|nds)(?:\.zip)?(?:[?#]|$)/, 'emulators', 'ROM-fil til konsolspil']
+];
+const IGNORED_INITIATORS = new Set(['img', 'css', 'link', 'iframe', 'video', 'audio', 'track', 'beacon']);
+function checkResources(entries) {
+  let added = false;
+  for (const e of entries) {
+    if (IGNORED_INITIATORS.has(e.initiatorType)) continue;
+    const name = String(e.name || '').toLowerCase();
+    for (const [re, group, label] of GAME_FILES) {
+      if (re.test(name) && !probe[group].has(label)) { probe[group].add(label); added = true; }
+    }
+    for (const [needle, label] of Object.entries(DISTRIBUTOR_SCRIPTS)) {
+      if (name.includes(needle) && !probe.distributors.has(label)) { probe.distributors.add(label); added = true; }
+    }
+  }
+  if (added) scheduleScan();
+}
+try {
+  // buffered: også filer hentet før LetSpær startede; observeren får alle filer, også når sidens buffer er fuld
+  new PerformanceObserver(list => checkResources(list.getEntries())).observe({ type: 'resource', buffered: true });
+} catch (e) {}
+
 function reportViolation(reason, score, signals) {
   if (hasBlocked) return;
   hasBlocked = true;
@@ -279,7 +311,7 @@ function largeCanvasInfo() {
   const vh = window.innerHeight || 1;
   let any = false;
   let largest = 0;
-  for (const el of document.querySelectorAll('canvas, embed, object')) {
+  for (const el of deepAll('canvas, embed, object')) {
     any = true;
     largest = Math.max(largest, screenShare(el.getBoundingClientRect(), vw, vh));
   }
@@ -293,7 +325,7 @@ function largeFrameShare() {
   const vw = window.innerWidth || 1;
   const vh = window.innerHeight || 1;
   let largest = 0;
-  for (const el of document.querySelectorAll('iframe')) {
+  for (const el of deepAll('iframe')) {
     const r = el.getBoundingClientRect();
     if (r.width < 300 || r.height < 200) continue;
     const src = el.src || '';
@@ -301,6 +333,31 @@ function largeFrameShare() {
     largest = Math.max(largest, screenShare(r, vw, vh));
   }
   return Math.round(largest * 100);
+}
+
+// Spilservere: et indlejret vindue herfra er et spil (portalernes og distributørernes egne spilservere)
+const GAME_EMBED_HOSTS = /(^|\.)(gamedistribution\.com|gamemonetize\.(co|com)|games\.poki\.com|poki-gdn\.com|games\.crazygames\.com|itch\.zone|unity3dusercontent\.com|uploads\.ungrounded\.net|konggames\.com|games\.gamepix\.com|games\.s3\.yandex\.net|gamesnacks\.com|play\.famobi\.com)$/;
+function gameEmbedHost() {
+  for (const el of deepAll('iframe')) {
+    const host = hostOf(el.src || '');
+    if (!host || !GAME_EMBED_HOSTS.test(host)) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width >= 300 && r.height >= 200) return host;
+  }
+  return '';
+}
+
+// Elementer, også inde i åbne shadow roots (webkomponenter, som nogle spilsider bygger spillet ind i).
+// Shadow roots findes kun ved at gå siden igennem, så det gøres højst for de første 4000 elementer.
+function deepAll(selector) {
+  const found = Array.from(document.querySelectorAll(selector));
+  const all = document.getElementsByTagName('*');
+  const max = Math.min(all.length, 4000);
+  for (let i = 0; i < max; i++) {
+    const root = all[i].shadowRoot;
+    if (root) found.push(...root.querySelectorAll(selector));
+  }
+  return found;
 }
 
 // Spilkatalog: kendte spilnavne i links og billedtekster, eller mange links til spilsider
@@ -370,6 +427,8 @@ function analyzeGame() {
   if (containsWholeWord(title, 'friv') || containsWholeWord(metaDesc, 'friv') || containsWholeWord(metaKeywords, 'friv')) {
     add(decisive, 'Friv', 0);
   }
+  const embedHost = gameEmbedHost();
+  if (embedHost) add(decisive, `Spil indlejret fra spilserver: ${embedHost}`, 0);
   if (CLOAK_TITLES.includes(title.trim()) && !GOOGLE_HOST.test(hostname)) {
     const icons = Array.from(document.querySelectorAll('link[rel~="icon"], link[rel="shortcut icon"]'), l => l.href);
     if (icons.some(href => GOOGLE_HOST.test(hostOf(href)))) {
@@ -404,8 +463,11 @@ function analyzeGame() {
   }
 
   const catalog = catalogInfo();
-  const catalogFound = catalog.names.length >= 5 || catalog.gameLinks >= 15;
-  if (catalog.names.length >= 5) add(content, `Spilkatalog: ${catalog.names.length} kendte spil (${catalog.names.slice(0, 4).join(', ')} …)`, 6);
+  // Google Sites-spilsider har få spil i menuen; en skoles Google Site nævner sjældent tre kendte spil
+  const googleSitesGames = hostname === 'sites.google.com' && catalog.names.length >= 3 && catalog.names.length < 5;
+  const catalogFound = catalog.names.length >= 5 || catalog.gameLinks >= 15 || googleSitesGames;
+  if (googleSitesGames) add(content, `Google Sites med kendte spil: ${catalog.names.join(', ')}`, 7);
+  else if (catalog.names.length >= 5) add(content, `Spilkatalog: ${catalog.names.length} kendte spil (${catalog.names.slice(0, 4).join(', ')} …)`, 6);
   else if (catalog.gameLinks >= 15) add(content, `Spilkatalog: ${catalog.gameLinks} links til spilsider`, 4);
 
   // Styringsinstrukser læses i sidens tekst (dyrt), så kun når siden ellers har et spilsignal

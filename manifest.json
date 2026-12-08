@@ -291,7 +291,8 @@
       ],
       "run_at": "document_start",
       "match_about_blank": true,
-      "all_frames": true
+      "all_frames": true,
+      "match_origin_as_fallback": true
     },
     {
       "matches": [
@@ -303,7 +304,8 @@
       "run_at": "document_start",
       "match_about_blank": true,
       "all_frames": true,
-      "world": "MAIN"
+      "world": "MAIN",
+      "match_origin_as_fallback": true
     }
   ]
 }
