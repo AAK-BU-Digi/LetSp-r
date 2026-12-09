@@ -217,7 +217,9 @@ const GAME_NAMES = [
   'jetpack joyride', 'doodle jump', 'tiny fishing', 'bubble shooter', 'snow rider', 'escape road',
   'level devil', 'blumgi', 'gun mayhem', 'raft wars', 'build now gg', 'bloxorz', 'traffic racer',
   'highway racer', 'football legends', 'basket random', 'volley random', 'boxing random', 'soccer random',
-  'melon playground', 'melon sandbox', 'lolbeans', 'fall guys'
+  'melon playground', 'melon sandbox', 'lolbeans', 'fall guys', 'slope rider', 'tap road', 'curve rush', 'speed stars',
+  'death run 3d', 'veck.io', 'wacky flip', 'shape rush', 'soflo wheelie life', 'chill guy clicker', 'steal a brainrot',
+  'italian brainrot', 'planet clicker', 'ragdoll playground', 'stunt bike extreme', 'traffic rally', 'rocket goal'
 ];
 // Navne, der også er almindelige ord eller undervisningsemner ("slope" i matematik, "snake" i
 // programmering, "minecraft" i Minecraft Education). De tæller kun i titlen sammen med et spilord,
@@ -364,6 +366,8 @@ function deepAll(selector) {
 function catalogInfo() {
   const names = new Set();
   const gameLinks = new Set();
+  const tiles = new Set();      // Fliser: billedlinks til /navn-paa-spil på samme side
+  let playButtons = 0;          // Links med teksten "Play" / "Play now" (én pr. spil på mange portaler)
   const parts = [];
   const links = document.querySelectorAll('a[href]');
   const max = Math.min(links.length, 800);
@@ -372,18 +376,23 @@ function catalogInfo() {
     parts.push((a.textContent || '').slice(0, 80), a.getAttribute('title') || '');
     const img = a.querySelector('img[alt]');
     if (img) parts.push(img.getAttribute('alt'));
-    let path = '';
+    let path = '', search = '', sameHost = false;
     try {
       const u = new URL(a.href);
       path = u.pathname.toLowerCase();
+      search = u.search;
+      sameHost = u.hostname === location.hostname;
       // Stien som tekst, så /games/retro-bowl også tæller som "retro bowl"
       parts.push(path.replace(/[-_/]+/g, ' '));
     } catch (e) {}
-    if (/\/(?:games?|spil|spel|play|g)\/[^/?#]{3,}/.test(path)) gameLinks.add(path);
+    // /game/info.php?id=12: samme sti for alle spil, så id'et skal med
+    if (/\/(?:games?|spil|spel|play|g)\/[^/?#]{3,}/.test(path)) gameLinks.add(/\.(php|aspx?|html?)$/.test(path) ? path + search : path);
+    if (sameHost && /^\/[a-z0-9]+(?:-[a-z0-9]+)*\/?$/.test(path) && path.length > 3 && a.querySelector('img, picture')) tiles.add(path);
+    if (/^\s*(play|play now|play game|spil|spil nu|jetzt spielen)\s*$/i.test(a.textContent || '')) playButtons++;
   }
   const text = parts.join(' | ').toLowerCase();
   for (const m of text.matchAll(GAME_NAMES_REGEX)) names.add(m[1].toLowerCase());
-  return { names: [...names], gameLinks: gameLinks.size };
+  return { names: [...names], gameLinks: gameLinks.size, tiles: tiles.size, playButtons };
 }
 
 // =================================================
@@ -424,6 +433,9 @@ function analyzeGame() {
     // "Unblocked" i menuen på et Google Site: skolers sider skriver ikke det ord
     else if (containsWholeWord(menu, 'unblocked')) add(decisive, '"Unblocked" i menuen på Google Sites', 0);
   }
+  // "ubg" + tal (ubg66, ubg235 …) er et netværk af omgåelsesportaler
+  const ubg = hostname.match(/(?:^|[.-])(ubg\d{2,3})(?:[.-]|$)/);
+  if (ubg) add(decisive, `Kendt omgåelsesportal: "${ubg[1]}"`, 0);
   const brand = UNBLOCKED_BRANDS.find(b => containsWholeWord(seoText, b) || containsWholeWord(urlText, b));
   if (brand) add(decisive, `Kendt omgåelsesportal: "${brand}"`, 0);
   if (containsWholeWord(title, 'friv') || containsWholeWord(metaDesc, 'friv') || containsWholeWord(metaKeywords, 'friv')) {
@@ -471,6 +483,10 @@ function analyzeGame() {
   if (googleSitesGames) add(content, `Google Sites med kendte spil: ${catalog.names.join(', ')}`, 7);
   else if (catalog.names.length >= 5) add(content, `Spilkatalog: ${catalog.names.length} kendte spil (${catalog.names.slice(0, 4).join(', ')} …)`, 6);
   else if (catalog.gameLinks >= 15) add(content, `Spilkatalog: ${catalog.gameLinks} links til spilsider`, 4);
+  // Portaler, der viser spillene som billedfliser med links til /spillets-navn. Mange sider har billedlinks
+  // (butikker, nyheder), så det tæller kun, når siden selv kalder sig noget med spil eller har mange "Play"-links.
+  const tileCatalog = catalog.tiles >= 20 && (hasGameWord(seoText) || catalog.playButtons >= 5);
+  if (tileCatalog) add(content, `Spilfliser: ${catalog.tiles} billedlinks til spil`, 4);
 
   // Styringsinstrukser læses i sidens tekst (dyrt), så kun når siden ellers har et spilsignal
   if (content.length || decisive.length || probe.engines.size || document.querySelector('canvas')) {
@@ -506,7 +522,7 @@ function analyzeGame() {
   const technicalPoints = sum(technical);
   const strongTechnical = engines.size > 0 || pointerLocked;
   // Typisk for portaler, sjældent for anmeldelser og nyheder: SEO-fraser, spilkatalog, spilord i meta keywords
-  const portalSignal = catalogFound || seoHits.length > 0 || content.some(x => x.label === 'Spilord i meta keywords');
+  const portalSignal = catalogFound || tileCatalog || seoHits.length > 0 || content.some(x => x.label === 'Spilord i meta keywords');
   let rule = '';
   if (decisive.length) rule = 'Afgørende signal';
   else if (contentPoints >= 3 && technicalPoints >= 3) rule = 'Indhold og teknik';
