@@ -76,6 +76,8 @@ textarea{min-height:120px;font-family:ui-monospace,Consolas,monospace;font-size:
 .stat ul{margin:6px 0 0;padding-left:20px}
 .tag{font-size:13px;color:var(--soft)}
 .chk{display:flex;gap:10px;align-items:flex-start;margin-top:12px;cursor:pointer}
+.import textarea{min-height:90px}
+.import.drag{outline:3px dashed var(--blue);outline-offset:4px}
 .chk input{width:20px;height:20px;margin-top:2px;accent-color:var(--deep);flex:none}
 </style>
 <style>
@@ -89,6 +91,18 @@ textarea{min-height:120px;font-family:ui-monospace,Consolas,monospace;font-size:
 </style>
 <main class="band"><div class="wrap main">
 <form class="form" id="form" autocomplete="off">
+
+  <fieldset class="import">
+    <legend>Har I allerede en politik?</legend>
+    <p class="hint">Sæt den ind fra Google Admin, eller vælg en .json-fil. Felterne herunder udfyldes, så I kan læse og rette den. Det, der ikke står i politikken, får LetSpærs standard.</p>
+    <textarea id="paste" spellcheck="false" placeholder='{ "sheetMode": { "Value": "daily" }, … }' aria-describedby="loadMsg"></textarea>
+    <div class="row">
+      <button type="button" class="btn main-b" id="load">Indlæs</button>
+      <label class="btn" style="display:inline-flex;align-items:center">Vælg fil<input type="file" id="file" accept=".json,application/json,text/plain" hidden></label>
+      <button type="button" class="btn" id="reset">Start forfra</button>
+    </div>
+    <div class="stat" id="loadMsg" role="status"></div>
+  </fieldset>
 
   <fieldset>
     <legend>Lister i Google Sheets</legend>
@@ -167,12 +181,6 @@ textarea{min-height:120px;font-family:ui-monospace,Consolas,monospace;font-size:
     <label class="chk"><input type="checkbox" id="refresh"><span><b>Nødknap: hent listerne nu</b><br><span class="hint">Tilføjer <code>refreshNow</code> med tidspunktet lige nu. Når politikken gemmes, henter alle enheder listerne inden for 30–90 sekunder. Næste gang: lav siden om, så tidspunktet skifter.</span></span></label>
   </fieldset>
 
-  <details>
-    <summary class="btn" style="display:inline-flex;align-items:center">Indlæs en eksisterende politik</summary>
-    <label class="f" for="paste">Sæt jeres nuværende politik ind (med eller uden <code>Value</code>)</label>
-    <textarea id="paste" spellcheck="false"></textarea>
-    <div class="row"><button type="button" class="btn" id="load">Indlæs</button><span class="tag" id="loadMsg" role="status"></span></div>
-  </details>
 </form>
 
 <style>
@@ -394,9 +402,9 @@ function apply(p) {
   if (p.proxyDetectionMode) set('proxy', p.proxyDetectionMode);
   if (p.aiBlockMode) set('ai', p.aiBlockMode);
   if (p.blockedPageMode) set('page', p.blockedPageMode);
-  if (p.blockedPageUrl) $('#pageUrl').value = p.blockedPageUrl;
+  if ('blockedPageUrl' in p) $('#pageUrl').value = p.blockedPageUrl || '';
   if (p.updateInterval) { const v = String(Math.max(300000, Number(p.updateInterval))); const o = [...$('#interval').options].find(x => x.value === v); if (o) $('#interval').value = v; else { $('#interval').add(new Option(`${Math.round(v / 60000)}. minut`, v)); $('#interval').value = v; } }
-  if (p.debugLogging) $('#debug').checked = p.debugLogging === 'enabled';
+  if ('debugLogging' in p) $('#debug').checked = p.debugLogging === 'enabled';
   $('#refresh').checked = false;
 }
 
@@ -419,13 +427,53 @@ $('#save').addEventListener('click', () => {
     $('#copyMsg').textContent = 'Gemt, hvis browseren tillader det. Ellers brug Kopiér.';
   } catch (e) { $('#copyMsg').textContent = 'Kunne ikke gemme her. Brug Kopiér.'; }
 });
-$('#load').addEventListener('click', () => {
-  try {
-    const raw = JSON.parse($('#paste').value);
-    const p = Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, v && typeof v === 'object' && 'Value' in v ? v.Value : v]));
-    apply(p); build(); $('#loadMsg').textContent = 'Indlæst.';
-  } catch (e) { $('#loadMsg').textContent = 'Kunne ikke læse teksten som JSON.'; }
-});
+const KNOWN = new Set(['sheetMode', 'dailyCsvUrl', 'examCsvUrl', 'educationCsvUrl', 'updateInterval', 'gameDetectionMode',
+  'proxyDetectionMode', 'aiBlockMode', 'blockedPageMode', 'blockedPageUrl', 'debugLogging', 'refreshNow']);
+const RETIRED = { reportFormUrl: 'Funktionen til fejlmeldinger findes ikke længere (fjernet i 1.15).' };
+const DEFAULTS = { sheetMode: 'daily', gameDetectionMode: 'block', proxyDetectionMode: 'block', aiBlockMode: 'enabled',
+  blockedPageMode: 'internal', updateInterval: 1800000, debugLogging: 'disabled', dailyCsvUrl: '', examCsvUrl: '', educationCsvUrl: '', blockedPageUrl: '' };
+const NAMES = { gameDetectionMode: 'Spil', proxyDetectionMode: 'Proxyer', aiBlockMode: 'AI i søgeresultater', sheetMode: 'Hvilken liste gælder',
+  blockedPageMode: 'Blokeringsside', debugLogging: 'Fejlsøgning', updateInterval: 'Hent listerne igen' };
+
+function readPolicy(text) {
+  let raw;
+  const t = text.trim();
+  try { raw = JSON.parse(t); }
+  catch (e) { if (t.startsWith('{')) throw e; raw = JSON.parse('{' + t.replace(/,\s*$/, '') + '}'); }   // også uden de yderste { }
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('ikke et JSON-objekt');
+  return Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, v && typeof v === 'object' && 'Value' in v ? v.Value : v]));
+}
+
+function load(text) {
+  const st = $('#loadMsg');
+  st.className = 'stat show';
+  let p;
+  try { p = readPolicy(text); }
+  catch (e) { st.classList.add('bad'); st.textContent = 'Kunne ikke læse teksten som JSON. Kopiér hele politikken fra Google Admin, med { og }.'; return; }
+  apply({ ...DEFAULTS, ...p });
+  build();
+  const notes = [];
+  for (const k of Object.keys(p)) {
+    if (RETIRED[k]) notes.push(`<code>${esc(k)}</code> er ikke med i den nye politik. ${RETIRED[k]}`);
+    else if (!KNOWN.has(k)) notes.push(`<code>${esc(k)}</code> kender LetSpær ikke, så den er ikke med i den nye politik.`);
+  }
+  if (p.blockedPageUrl && p.blockedPageMode !== 'external') notes.push('<code>blockedPageUrl</code> bruges kun med jeres egen blokeringsside, så den er ikke med.');
+  if ('refreshNow' in p) notes.push('<code>refreshNow</code> er ikke med. Sæt hak i nødknappen, hvis listerne skal hentes nu.');
+  const missing = Object.keys(NAMES).filter(k => !(k in p));
+  if (missing.length) notes.push('Stod ikke i politikken og har fået standard: ' + missing.map(k => NAMES[k]).join(', ') + '.');
+  for (const l of LISTS) if (p[l.key] && normalize(p[l.key]).url !== p[l.key]) notes.push(`${l.name}: linket er lavet om til CSV-formen.`);
+  st.classList.add(notes.length ? 'bad' : 'good');
+  st.innerHTML = `<b>Indlæst.</b> Ret felterne herunder; den færdige politik står til højre.` + (notes.length ? `<ul>${notes.map(n => `<li>${n}</li>`).join('')}</ul>` : '');
+}
+
+$('#load').addEventListener('click', () => load($('#paste').value));
+$('#paste').addEventListener('paste', () => setTimeout(() => load($('#paste').value), 0));
+$('#file').addEventListener('change', async (e) => { const f = e.target.files[0]; if (f) { $('#paste').value = await f.text(); load($('#paste').value); } e.target.value = ''; });
+const imp = document.querySelector('.import');
+imp.addEventListener('dragover', (e) => { e.preventDefault(); imp.classList.add('drag'); });
+imp.addEventListener('dragleave', () => imp.classList.remove('drag'));
+imp.addEventListener('drop', async (e) => { e.preventDefault(); imp.classList.remove('drag'); const f = e.dataTransfer.files[0]; if (f) { $('#paste').value = await f.text(); load($('#paste').value); } });
+$('#reset').addEventListener('click', () => { $('#paste').value = ''; apply(DEFAULTS); build(); const st = $('#loadMsg'); st.className = 'stat'; st.textContent = ''; for (const l of LISTS) { const x = $('#' + l.key + '-stat'); x.className = 'stat'; x.textContent = ''; } });
 
 try { const saved = JSON.parse(localStorage.getItem('letspaer-politik') || 'null'); if (saved) apply(saved); } catch (e) {}
 build();
