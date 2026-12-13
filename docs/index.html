@@ -77,6 +77,8 @@ textarea{min-height:120px;font-family:ui-monospace,Consolas,monospace;font-size:
 .tag{font-size:13px;color:var(--soft)}
 .chk{display:flex;gap:10px;align-items:flex-start;margin-top:12px;cursor:pointer}
 .import textarea{min-height:90px}
+.shared{margin:10px 0 4px;padding:12px 14px;border-radius:10px;background:var(--panel);font-size:15px}
+.shared p{margin:0 0 8px}
 .import.drag{outline:3px dashed var(--blue);outline-offset:4px}
 .chk input{width:20px;height:20px;margin-top:2px;accent-color:var(--deep);flex:none}
 </style>
@@ -107,6 +109,11 @@ textarea{min-height:120px;font-family:ui-monospace,Consolas,monospace;font-size:
   <fieldset>
     <legend>Lister i Google Sheets</legend>
     <p class="hint">Indsæt linket fra browserens adresselinje eller fra <i>Publicér på nettet</i>. Siden laver det selv om til et link, LetSpær kan læse.</p>
+    <div class="shared">
+      <p><b>Ingen ark endnu?</b> Start med fællesarket fra Aarhus: en daglig liste, en eksamensliste med AI-tjenester og en liste over undervisningstjenester. Lav senere jeres egen kopi, så I selv bestemmer indholdet.</p>
+      <div class="row"><button type="button" class="btn" id="useShared">Brug fællesarket</button><a class="btn" href="https://docs.google.com/spreadsheets/d/187coJ8W3uzdVmb99warW-PrlsPe5m2RLIm6WIh6IuEo/copy" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;text-decoration:none">Lav en kopi</a><a class="tag" href="https://docs.google.com/spreadsheets/d/187coJ8W3uzdVmb99warW-PrlsPe5m2RLIm6WIh6IuEo/edit?usp=sharing" target="_blank" rel="noopener">Se fællesarket</a></div>
+      <p class="tag" style="margin:8px 0 0">Med en kopi styrer I selv indholdet: publicér de tre faner fra kopien (se vejledningen herunder), og sæt jeres egne links ind i stedet.</p>
+    </div>
     <div id="lists"></div>
     <details class="how" id="publicer">
       <summary>Vejledning: sådan publicerer I arket</summary>
@@ -386,6 +393,7 @@ function build() {
   if (!p.dailyCsvUrl) w.push('Der er ingen daglig blokeringsliste. LetSpær blokerer så kun med den automatiske genkendelse.');
   if (p.sheetMode === 'exam' && !p.examCsvUrl) w.push('Eksamen er valgt, men der er ingen eksamensliste: så blokeres ingen sider fra listen.');
   if (p.sheetMode === 'exam') w.push('Eksamen er valgt. Husk at skifte tilbage til Daglig efter eksamen.');
+  if (Object.values(urls).some(n => n.url.includes('2PACX-1vTfdf7lscSxzS'))) w.push('I bruger fællesarket fra Aarhus. Det ændres i ny og næ, og ændringerne slår straks igennem hos jer. Lav en kopi og publicér jeres egen, når I vil styre indholdet selv.');
   if (p.blockedPageMode === 'external' && !p.blockedPageUrl) w.push('Skriv adressen på jeres egen blokeringsside, ellers bruges LetSpærs egen.');
   if (p.debugLogging === 'enabled') w.push('Fejlsøgning er slået til. Brug den kun til test, ikke på elevernes maskiner.');
   for (const l of LISTS) if (urls[l.key].bad) w.push(l.name + ': ' + urls[l.key].note);
@@ -466,6 +474,14 @@ function load(text) {
   st.innerHTML = `<b>Indlæst.</b> Ret felterne herunder; den færdige politik står til højre.` + (notes.length ? `<ul>${notes.map(n => `<li>${n}</li>`).join('')}</ul>` : '');
 }
 
+// Fællesarket fra Aarhus: Samlet (daglig), Samlet inkl. AI (prøver) og UV-ressourcer
+const SHARED = (gid) => `https://docs.google.com/spreadsheets/d/e/2PACX-1vTfdf7lscSxzSdmUyO8kh3B6hiG8-8mEPhDssqJySUM-ywbjzbYISYZV2eAic627ml_Kk88xxyTFRYn/pub?gid=${gid}&single=true&output=csv`;
+$('#useShared').addEventListener('click', () => {
+  $('#dailyCsvUrl').value = SHARED(634859322);
+  $('#examCsvUrl').value = SHARED(934237405);
+  $('#educationCsvUrl').value = SHARED(306705272);
+  build();
+});
 $('#load').addEventListener('click', () => load($('#paste').value));
 $('#paste').addEventListener('paste', () => setTimeout(() => load($('#paste').value), 0));
 $('#file').addEventListener('change', async (e) => { const f = e.target.files[0]; if (f) { $('#paste').value = await f.text(); load($('#paste').value); } e.target.value = ''; });
