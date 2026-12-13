@@ -42,7 +42,18 @@ Eleverne kan ikke slå udvidelsen fra, og de kan ikke se point eller signaler. D
 
 ## Hvordan laver jeg opsætningen?
 
-1. **Lav arkene** i Google Sheets: en daglig blokeringsliste, eventuelt en eksamensliste og en liste over undervisningstjenester. Én adresse pr. række i kolonne A. [undervisningstjenester-start.csv](undervisningstjenester-start.csv) kan bruges som udgangspunkt.
+1. **Lav arkene** i Google Sheets: en daglig blokeringsliste, eventuelt en eksamensliste og en liste over undervisningstjenester. Én adresse pr. række i kolonne A.
+
+   **I kan starte med fællesarket fra Aarhus** ([se det her](https://docs.google.com/spreadsheets/d/187coJ8W3uzdVmb99warW-PrlsPe5m2RLIm6WIh6IuEo/edit?usp=sharing), [lav en kopi](https://docs.google.com/spreadsheets/d/187coJ8W3uzdVmb99warW-PrlsPe5m2RLIm6WIh6IuEo/copy)). Det har tre faner, der kan bruges direkte:
+
+   | Fane | Bruges til | Link til politikken |
+   |---|---|---|
+   | Samlet | Daglig blokeringsliste (`dailyCsvUrl`) | [CSV](https://docs.google.com/spreadsheets/d/e/2PACX-1vTfdf7lscSxzSdmUyO8kh3B6hiG8-8mEPhDssqJySUM-ywbjzbYISYZV2eAic627ml_Kk88xxyTFRYn/pub?gid=634859322&single=true&output=csv) |
+   | Samlet inkl. AI | Prøver (`examCsvUrl`), blokerer også AI-tjenester | [CSV](https://docs.google.com/spreadsheets/d/e/2PACX-1vTfdf7lscSxzSdmUyO8kh3B6hiG8-8mEPhDssqJySUM-ywbjzbYISYZV2eAic627ml_Kk88xxyTFRYn/pub?gid=934237405&single=true&output=csv) |
+   | UV-ressourcer | Undervisningstjenester (`educationCsvUrl`) | [CSV](https://docs.google.com/spreadsheets/d/e/2PACX-1vTfdf7lscSxzSdmUyO8kh3B6hiG8-8mEPhDssqJySUM-ywbjzbYISYZV2eAic627ml_Kk88xxyTFRYn/pub?gid=306705272&single=true&output=csv) |
+
+   Politikværktøjet har en knap, **Brug fællesarket**, der sætter de tre links ind, og [example-json-adminmodul.json](example-json-adminmodul.json) er en færdig politik med dem. Aarhus opdaterer fællesarket i ny og næ med indholdet fra vores egne lister, og ændringerne slår straks igennem hos alle, der bruger linkene. Vil I selv bestemme indholdet, så lav en kopi af arket, publicér jeres egne faner (trin 2), og brug jeres egne links i politikken. I kan stadig hente nyt fra fællesarket ved at kopiere rækker over.
+
 2. **Publicér arkene som CSV** (Fil → Del → Publicér på nettet). Politikværktøjet har en vejledning, der kan foldes ud.
 3. **Lav politikken** i [politikværktøjet](https://aak-bu-digi.github.io/LetSp-r/), og test arkene med "Prøv linket".
 4. **Installér LetSpær** for jeres organisationsenhed i Google Admin (Enheder → Chrome → Apps og udvidelser → Brugere og browsere). Tilføj den fra [Chrome Web Store](https://chromewebstore.google.com/detail/aonofipbhhgnbokehpfpfjpnmefnfdla) eller med ID'et `aonofipbhhgnbokehpfpfjpnmefnfdla`, vælg "Tving installation", og sæt politikken ind under "Politik for udvidelse".

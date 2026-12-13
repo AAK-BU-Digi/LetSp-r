@@ -1,13 +1,12 @@
 {
   "sheetMode": { "Value": "daily" },
-  "dailyCsvUrl": { "Value": "https://docs.google.com/spreadsheets/d/e/JERES-ARK-ID/pub?gid=FANE-DAGLIG&single=true&output=csv" },
-  "examCsvUrl": { "Value": "https://docs.google.com/spreadsheets/d/e/JERES-ARK-ID/pub?gid=FANE-EKSAMEN&single=true&output=csv" },
-  "blockedPageMode": { "Value": "internal" },
-  "blockedPageUrl": { "Value": "https://eksempel.dk/tilpasset_blokeret_side.html" },
+  "dailyCsvUrl": { "Value": "https://docs.google.com/spreadsheets/d/e/2PACX-1vTfdf7lscSxzSdmUyO8kh3B6hiG8-8mEPhDssqJySUM-ywbjzbYISYZV2eAic627ml_Kk88xxyTFRYn/pub?gid=634859322&single=true&output=csv" },
+  "examCsvUrl": { "Value": "https://docs.google.com/spreadsheets/d/e/2PACX-1vTfdf7lscSxzSdmUyO8kh3B6hiG8-8mEPhDssqJySUM-ywbjzbYISYZV2eAic627ml_Kk88xxyTFRYn/pub?gid=934237405&single=true&output=csv" },
+  "educationCsvUrl": { "Value": "https://docs.google.com/spreadsheets/d/e/2PACX-1vTfdf7lscSxzSdmUyO8kh3B6hiG8-8mEPhDssqJySUM-ywbjzbYISYZV2eAic627ml_Kk88xxyTFRYn/pub?gid=306705272&single=true&output=csv" },
   "updateInterval": { "Value": 1800000 },
-  "aiBlockMode": { "Value": "enabled" },
-  "educationCsvUrl": { "Value": "https://docs.google.com/spreadsheets/d/e/JERES-ARK-ID/pub?gid=FANE-UNDERVISNING&single=true&output=csv" },
   "gameDetectionMode": { "Value": "block" },
   "proxyDetectionMode": { "Value": "block" },
+  "aiBlockMode": { "Value": "enabled" },
+  "blockedPageMode": { "Value": "internal" },
   "debugLogging": { "Value": "disabled" }
 }
