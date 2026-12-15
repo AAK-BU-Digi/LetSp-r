@@ -6,7 +6,6 @@
   "updateInterval": { "Value": 1800000 },
   "gameDetectionMode": { "Value": "block" },
   "proxyDetectionMode": { "Value": "block" },
-  "chatDetectionMode": { "Value": "block" },
   "aiBlockMode": { "Value": "enabled" },
   "blockedPageMode": { "Value": "internal" },
   "debugLogging": { "Value": "disabled" }

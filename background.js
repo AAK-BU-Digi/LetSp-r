@@ -65,8 +65,7 @@ async function getConfig() {
         'educationCsvUrl',
         'debugLogging',
         'gameDetectionMode',
-        'proxyDetectionMode',
-        'chatDetectionMode'
+        'proxyDetectionMode'
       ],
       (data) => {
         if (chrome.runtime.lastError) {
@@ -750,21 +749,19 @@ async function handleViolation(message, sender) {
   // (En side kan være åbnet, før tilstanden blev ændret i Admin-konsollen.)
   const config = await getConfig();
   const isProxy = message.reason === 'proxy';
-  const isChat = message.reason === 'chat';
-  const modeKey = isProxy ? 'proxyDetectionMode' : isChat ? 'chatDetectionMode' : 'gameDetectionMode';
-  const mode = config[modeKey];
+  const mode = isProxy ? config.proxyDetectionMode : config.gameDetectionMode;
   if (mode === 'log' || mode === 'off') {
-    LetSpaerLog.log(`[LetSpær:BG] Blokerer ikke ${frameHost} – ${modeKey} er '${mode}'.`);
+    LetSpaerLog.log(`[LetSpær:BG] Blokerer ikke ${frameHost} – ${isProxy ? 'proxyDetectionMode' : 'gameDetectionMode'} er '${mode}'.`);
     return { action: 'ignore' };
   }
 
   const isSubFrame = typeof sender.frameId === 'number' && sender.frameId > 0;
 
-  // En proxy og en chatroulette lukker altid hele fanen (chatrouletten analyseres kun i øverste ramme)
-  if (isProxy || isChat) {
+  // En proxy lukker altid hele fanen: rammen omkring den er proxyens egen side
+  if (isProxy) {
     if (sender.tab && sender.tab.id) {
-      LetSpaerLog.warn(`[LetSpær:BG] Blokerer hele fanen ${tabHost} (${message.reason}).`);
-      const redirectUrl = await getBlockRedirectUrl(message.reason, tabHost, message);
+      LetSpaerLog.warn(`[LetSpær:BG] Blokerer hele fanen ${tabHost} (proxy).`);
+      const redirectUrl = await getBlockRedirectUrl('proxy', tabHost, message);
       chrome.tabs.update(sender.tab.id, { url: redirectUrl });
     }
     return { action: 'tabBlocked' };

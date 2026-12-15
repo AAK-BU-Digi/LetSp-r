@@ -72,15 +72,6 @@
       ],
       "description": "Detektion af web-proxyer (Ultraviolet, Scramjet, Bare-Mux), der bruges til at komme uden om filteret. 'block' (standard) lukker fanen. 'log' registrerer uden at blokere. 'off' slår detektionen fra. Uafhængig af gameDetectionMode."
     },
-    "chatDetectionMode": {
-      "type": "string",
-      "enum": [
-        "block",
-        "log",
-        "off"
-      ],
-      "description": "Detektion af chatrouletter: sider, der forbinder eleven med tilfældige fremmede over video (Omegle-alternativer). 'block' (standard) lukker fanen. 'log' registrerer uden at blokere. 'off' slår detektionen fra. Uafhængig af de andre detektorer."
-    },
     "refreshNow": {
       "type": "string",
       "description": "Nødknap: Ændr værdien (fx til dags dato og klokkeslæt), så henter alle enheder listerne igen inden for 30–90 sekunder efter at have modtaget politikken, i stedet for at vente på updateInterval."
