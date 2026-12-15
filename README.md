@@ -15,7 +15,8 @@ Den vigtigste del af arbejdet foregår stadig i klasserummet: lærerens tilstede
 - **Sider på jeres egen liste.** I skriver adresserne i et Google Sheet, fx `tiktok.com`, `youtube.com/shorts` eller `zalando.*` for alle landevarianter. Ændringer slår igennem på enhederne inden for den tid, I har valgt (standard 30 minutter), eller med det samme via nødknappen.
 - **En eksamensliste.** En særskilt liste, fx med AI-værktøjer, der bruges under prøver i stedet for den daglige.
 - **Browserspil, der ikke står på listen.** LetSpær genkender spil på sidens indhold og teknik: spilmotorer, store spillærreder, spilportaler og kendte omgåelsessider ("unblocked games"). Hver blokering har en forklaring, som kan ses, når fejlsøgning er slået til.
-- **Proxyer**, som elever bruger til at komme uden om filteret (fx Ultraviolet og Scramjet).
+- **Proxyer**, som elever bruger til at komme uden om filteret (fx Ultraviolet, Scramjet og Interstellar), og sider, der reklamerer for dem.
+- **Chatrouletter**, hvor eleven sættes i videochat med tilfældige fremmede (fx Omegle-alternativer som ome.tv og chatrandom).
 - **AI i søgemaskiner.** AI-oversigter og AI-tilstand på Google, Bing og Ecosia skjules, mens almindelig søgning virker som normalt.
 - **Omveje via Google Oversæt.** En side på listen kan ikke åbnes gennem Google Oversæt.
 

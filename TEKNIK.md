@@ -34,7 +34,8 @@ Politikken (JSON) sættes ind under LetSpær i Google Admin. Se eksemplet i exam
     - "off" slår analysen helt fra. Bruges som nødbremse, hvis detektionen blokerer noget vigtigt; virker på få minutter uden ny version i Chrome Web Store.
   Blokeringslisten og AI-blokeringen påvirkes ikke af denne indstilling.
 
-  "proxyDetectionMode": "block" (standard), "log" eller "off". Styrer genkendelsen af web-proxyer (Ultraviolet, Scramjet og Bare-Mux), som elever bruger til at komme uden om filteret. "block" lukker hele fanen. "log" registrerer uden at blokere. "off" slår genkendelsen fra. Indstillingen er uafhængig af gameDetectionMode.
+  "proxyDetectionMode": "block" (standard), "log" eller "off". Styrer genkendelsen af web-proxyer (Ultraviolet, Scramjet og Bare-Mux), som elever bruger til at komme uden om filteret. Proxyen genkendes også, når den kører i et skjult about:blank-vindue, og sider, der reklamerer for en proxy ("proxy" og "unblock" eller "bypass" i titel, beskrivelse eller nøgleord), lukkes også. "block" lukker hele fanen. "log" registrerer uden at blokere. "off" slår genkendelsen fra. Indstillingen er uafhængig af gameDetectionMode.
+  "chatDetectionMode": "block" (standard), "log" eller "off". Styrer genkendelsen af chatrouletter: sider, der forbinder eleven med tilfældige fremmede over video (Omegle-alternativer som ome.tv og chatrandom). Siden skal både beskrive sig selv som videochat med fremmede (titel, beskrivelse eller overskrift) og have en chatbrugerflade (en knap til at starte en videochat, valg af køn eller land, valg mellem tekst og video eller et tal for, hvor mange der er online). En artikel om Omegle eller et videomøde bliver derfor ikke lukket. Kun den øverste ramme analyseres, og hele fanen lukkes. Uafhængig af de andre detektorer.
 
   "refreshNow": Nødknap. Når værdien ændres (fx til dags dato og klokkeslæt: "2026-11-26 09:15"), henter alle enheder listerne igen inden for 30–90 sekunder efter at have modtaget politikken, i stedet for at vente på updateInterval. Bruges fx når en fejl i blokeringslisten skal rettes hurtigt. Hvor hurtigt politikken når frem, afhænger af Chrome. Google opdaterer desuden selv publicerede ark med nogle minutters forsinkelse, så ret arket først og vent et par minutter, før refreshNow ændres.
 
@@ -48,6 +49,7 @@ Anbefalet opsætning i produktion
 
   "gameDetectionMode": "block" – spil-detektionen blokerer.
   "proxyDetectionMode": "block" – proxyer lukkes.
+  "chatDetectionMode": "block" – chatrouletter lukkes.
   "debugLogging": "disabled" – ingen logning og ingen popup på ikonet. Slå den kun til for afgrænsede test-grupper.
   "aiBlockMode": "enabled" – eller "strict" for grupper, hvor faktabokse og lommeregner i Google ikke er nødvendige.
   "updateInterval": 1800000 (30 minutter) eller mere ved mange tusinde enheder.
@@ -60,7 +62,7 @@ Blokeringslisten gennem Google Oversæt
 Sådan genkendes et spil
 
   Spil-detektionen deler signalerne i to slags: INDHOLD (siden handler om spil: spilnavne, spilord, SEO-fraser som "free online games", spilkataloger) og TEKNIK (der kører et spil: spilmotor, stort lærred, låst mus). En side blokeres efter en af fem regler:
-    1. Afgørende signal: "unblocked" sammen med spilord, sløret stavning som "g4mes", kendte omgåelsesportaler (også domæner som ubg235), en fane forklædt som en Google-tjeneste, en emulator til konsolspil (også når siden henter en ROM-fil), en spildistributørs SDK eller et indlejret vindue fra en spilserver (fx GameDistribution, Poki, CrazyGames, itch.io, Unity Play, Newgrounds, Kongregate, Yandex Games).
+    1. Afgørende signal: "unblocked" sammen med spilord, sløret stavning som "g4mes", kendte omgåelsesportaler (også domæner som ubg235), en fane forklædt som en Google-tjeneste, "unblocked" eller en panikknap i menuen på et Google Site, en emulator til konsolspil (også når siden henter en ROM-fil), en spildistributørs SDK eller et indlejret vindue fra en spilserver (fx GameDistribution, Poki, CrazyGames, itch.io, Unity Play, Newgrounds, Kongregate, Yandex Games).
     2. Indhold og teknik: mindst 3 point af hver.
     3. Et spil kører: spilmotor eller låst mus sammen med et lærred, der fylder mindst 30 % af rammen.
     4. Spilportal: mindst 7 indholdspoint, heraf et portaltegn (SEO-spilfrase, katalog af spil, spilfliser eller spilord i meta keywords). Spilfliser er mindst 20 billedlinks til /spillets-navn på en side, der selv bruger spilord eller har mange "Play"-links; de blokerer aldrig alene. På Google Sites er tre kendte spil i menuen nok.

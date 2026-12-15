@@ -3,10 +3,12 @@
 // letspaerIsEducationService og letspaerDecodeTranslateHost kommer fra education-list.js og
 // LetSpaerLog fra debug.js, som begge indlæses før denne fil.
 //
-// To detektorer:
+// Tre detektorer:
 //  - Spil-detektionen (gameDetectionMode) vurderer, om siden er et spil eller en spilportal.
 //  - Proxy-detektionen (proxyDetectionMode) genkender proxy-programmer, der bruges til at
 //    komme uden om skolens filter (Ultraviolet, Scramjet og lignende).
+//  - Chatroulette-detektionen (chatDetectionMode) genkender sider, der forbinder eleven med
+//    tilfældige fremmede over video (Omegle-alternativer).
 //
 // SPIL-DETEKTIONEN deler signalerne i to slags:
 //  - INDHOLD: siden handler om spil (spilnavne, spilord, SEO-fraser, spilkataloger).
@@ -29,6 +31,7 @@ let isExempt = false;       // Undervisningstjeneste eller søgeresultatside: an
 // Fra Admin-konsollen: 'block' (standard), 'log' (analyser uden at blokere) eller 'off'
 let gameMode = 'block';
 let proxyMode = 'block';
+let chatMode = 'block';
 let pointerLocked = false;  // Siden har låst musen (typisk et spil i førsteperson)
 
 // Fund fra content_analyzer_main.js, som kan se sidens egne JavaScript-variabler
@@ -432,6 +435,9 @@ function analyzeGame() {
     if (hit) add(decisive, `Sløret ord i menuen: "${hit}"`, 0);
     // "Unblocked" i menuen på et Google Site: skolers sider skriver ikke det ord
     else if (containsWholeWord(menu, 'unblocked')) add(decisive, '"Unblocked" i menuen på Google Sites', 0);
+    // En "panikknap" skifter hurtigt til en uskyldig side, når læreren kommer forbi. Den findes på
+    // omgåelsesportaler, ikke på skolers sider (fx "PANIK BUTTON" på en svensk Google Sites-spilside)
+    else if (/\bpani(?:c|k)\s*(?:button|knap(?:pen)?|knapp(?:en)?|key|mode)\b/.test(menu)) add(decisive, 'Panikknap i menuen på Google Sites', 0);
   }
   // "ubg" + tal (ubg66, ubg235 …) er et netværk af omgåelsesportaler
   const ubg = hostname.match(/(?:^|[.-])(ubg\d{2,3})(?:[.-]|$)/);
@@ -558,8 +564,72 @@ const PROXY_ELEMENTS = [
   ['[scramjet-attr-src], [scramjet-attr-href], [scramjet-attr-action]', 'Scramjet']
 ];
 
+// Sider, der reklamerer for en proxy til at komme uden om filteret ("Ultraviolet Proxy – unblock any site at school").
+// Selve proxyen startes fra en knap, så siden har ingen proxy-scripts. Både "proxy" og "unblock"/"bypass" skal stå i
+// titlen, beskrivelsen eller nøgleordene; en artikel om, hvad en proxyserver er, bruger ikke de ord sammen.
+const PROXY_WORD = /\b(?:web[ -]?)?prox(?:y|ies)\b/;
+const UNBLOCK_WORD = /\b(?:unblock(?:ed|er|ing)?|bypass(?:es|ing)?)\b/;
+
+function proxyAdvert() {
+  if (window !== window.top) return false;
+  const meta = (n) => document.querySelector(`meta[name="${n}"]`)?.content || '';
+  const text = `${document.title} | ${meta('description')} | ${meta('keywords')}`.toLowerCase();
+  return PROXY_WORD.test(text) && UNBLOCK_WORD.test(text);
+}
+
+// =================================================
+// CHATROULETTE-DETEKTIONEN (chatDetectionMode)
+// =================================================
+// Sider, der forbinder eleven med en tilfældig fremmed over video ("talk to strangers", "random video chat",
+// "Omegle alternative"). Udviklet ud fra forsiderne på 54 chatrouletter (december 2026), uden at starte en chat.
+// Indhold: siden beskriver sig selv som videochat med fremmede (titel, beskrivelse, nøgleord, overskrifter).
+// Brugerflade: en startknap ("Start video chat", "Next"), valg af køn/land, "N online" eller valg mellem
+// tekst og video. Der skal altid være begge dele: en artikel om Omegle har ingen startknap, og et videomøde
+// (Meet, Teams, Zoom, Jitsi) taler ikke om fremmede.
+const CHAT_STRONG = /\b(?:talk|chat|chatting|video\s?chat(?:ting)?|meet|connect|match(?:ed)?)\s+(?:with|to)\s+(?:random\s+|new\s+)?strangers?\b|\bstranger\s?(?:chat|cam)\b|\brandom\s+(?:video|cam|webcam|live)\s*(?:chat|call)s?\b|\bomegle\s+alternati\w*|\balternati\w*\s+(?:to\s+|a\s+|zu\s+|til\s+)?omegle\b|\bchat\s?roulette\b|\bvideo\s?chat\s+roulette\b|\bchat\s+med\s+fremmede\b|\btilfældig\s+videochat\b/;
+const CHAT_SOFT = /\b(?:1v1|one[- ]on[- ]one|1-on-1|live)\s+video\s*chat\b|\bvideo\s*chat\b.{0,80}\b(?:meet|make)\s+(?:new\s+)?(?:people|friends)\b|\b(?:meet|make)\s+(?:new\s+)?(?:people|friends)\b.{0,80}\bvideo\s*chat\b/;
+const CHAT_BUTTON = /^(?:start|start\s+(?:a\s+)?(?:random\s+)?(?:video\s+|text\s+|cam\s+)?(?:chat|call)(?:ting)?(?:\s+(?:now|for\s+free))?|start\s+chatting(?:\s+now)?|find\s+a\s+new\s+match|next|skip|new\s+chat|chat\s+now)\s*[!→›]?$/i;
+const CHAT_GENERIC = /^(?:start|next|skip)\s*[!→›]?$/i;
+const CHAT_FILTER = /^(?:gender|country|girls?\s+only|only\s+girls|select\s+your\s+gender)$/i;
+const CHAT_ONLINE = /\b\d[\d,.+]*\s*\+?\s*(?:users|people|strangers)?\s*(?:are\s+)?online\b/;
+const CHAT_AGE = /\b(?:18\+|18\s+or\s+older|over\s+18|18\s+years)/;
+
+function analyzeChat() {
+  const none = { block: false, signals: [] };
+  if (window !== window.top) return none;
+  const meta = (n) => document.querySelector(`meta[name="${n}"]`)?.content || '';
+  const seo = `${document.title} | ${meta('description')} | ${meta('keywords')}`.toLowerCase();
+  const heads = Array.from(document.querySelectorAll('h1, h2, h3'), h => h.textContent || '').slice(0, 6).join(' | ').toLowerCase();
+  const signals = [];
+  let content = 0;
+  if (CHAT_STRONG.test(seo) || CHAT_STRONG.test(heads)) { content += 5; signals.push('[chat] Beskriver sig som videochat med fremmede (+5)'); }
+  if (CHAT_SOFT.test(seo)) { content += 3; signals.push('[chat] Videochat for at møde nye mennesker (+3)'); }
+  if (content < 3) return none;   // Uden indhold kan brugerfladen ikke føre til blokering; spar resten
+
+  const labels = [];
+  for (const el of document.querySelectorAll('button, [role="button"], input[type="button"], input[type="submit"], a')) {
+    const t = (el.innerText || el.value || el.getAttribute('aria-label') || '').trim();
+    if (t && t.length <= 30) labels.push(t);
+    if (labels.length >= 200) break;
+  }
+  const text = (document.body?.innerText || '').replace(/\s+/g, ' ').slice(0, 1500).toLowerCase();
+  const lower = labels.map(l => l.toLowerCase());
+  // "Rigtig" chatbrugerflade (2 point hver). En almindelig Start/Næste-knap eller en aldersgrænse (1 point)
+  // findes også i artikler om chatrouletter, så de kan ikke alene udløse en blokering.
+  let ui = 0, app = 0;
+  if (labels.some(l => CHAT_BUTTON.test(l) && !CHAT_GENERIC.test(l))) { ui += 2; app++; signals.push('[chat] Knap til at starte en chat (+2)'); }
+  else if (labels.some(l => CHAT_GENERIC.test(l))) { ui += 1; signals.push('[chat] Start-, Næste- eller Spring over-knap (+1)'); }
+  if (labels.some(l => CHAT_FILTER.test(l)) || /\bgender\b/.test(text.slice(0, 600))) { ui += 2; app++; signals.push('[chat] Valg af køn eller land (+2)'); }
+  if (lower.some(l => l === 'video' || l === 'video chat') && lower.some(l => l === 'text' || l === 'text chat')) { ui += 2; app++; signals.push('[chat] Valg mellem tekst og video (+2)'); }
+  if (CHAT_ONLINE.test(text.slice(0, 800))) { ui += 2; app++; signals.push('[chat] Viser hvor mange der er online (+2)'); }
+  if (CHAT_AGE.test(text)) { ui += 1; signals.push('[chat] Aldersgrænse 18+ (+1)'); }
+  const block = (content >= 5 && ui >= 2 && app >= 1) || (content >= 3 && ui >= 4 && app >= 1) || (content >= 8 && ui >= 1);
+  return { block, signals, content, ui };
+}
+
 function analyzeProxy() {
   const found = new Set(probe.proxies);
+  if (proxyAdvert()) found.add('Side, der tilbyder en proxy til at omgå filteret');
   const scriptSrcs = Array.from(document.querySelectorAll('script[src]'), s => s.src.toLowerCase());
   matchScripts(scriptSrcs, PROXY_SCRIPTS).forEach(n => found.add(n));
   for (const [selector, name] of PROXY_ELEMENTS) {
@@ -595,6 +665,18 @@ function runFastScanners() {
                       rule: 'Proxy til at omgå filteret' };
       LetSpaerLog.warn(`[LetSpær:Content] Proxy genkendt: ${proxies.join(', ')}`);
       if (proxyMode === 'block') reportViolation('proxy', undefined, signals);
+      return;
+    }
+  }
+
+  // ---------- Chatroulette
+  if (chatMode !== 'off') {
+    const chat = analyzeChat();
+    if (chat.block) {
+      diagnostics = { status: chatMode === 'block' ? 'blocked_chat' : 'would_block_chat', score: chat.content + chat.ui,
+                      content: chat.content, technical: chat.ui, signals: chat.signals, rule: 'Chatroulette: videochat med fremmede' };
+      LetSpaerLog.warn('[LetSpær:Content] Chatroulette genkendt', chat.signals);
+      if (chatMode === 'block') reportViolation('chat', diagnostics.score, chat.signals);
       return;
     }
   }
@@ -643,7 +725,7 @@ function startIframeMonitor() {
 }
 
 function startScanning() {
-  scannerEnabled = gameMode !== 'off' || proxyMode !== 'off';
+  scannerEnabled = gameMode !== 'off' || proxyMode !== 'off' || chatMode !== 'off';
   if (!scannerEnabled) {
     diagnostics = { status: 'detection_off', score: undefined, signals: [] };
     return;
@@ -676,9 +758,10 @@ function normalizeMode(value) {
   return value === 'log' || value === 'off' ? value : 'block';
 }
 
-function applyModes(game, proxy) {
+function applyModes(game, proxy, chat) {
   if (game !== undefined) gameMode = normalizeMode(game);
   if (proxy !== undefined) proxyMode = normalizeMode(proxy);
+  if (chat !== undefined) chatMode = normalizeMode(chat);
   if (isExempt) return;
   startScanning();
 }
@@ -740,7 +823,7 @@ Promise.all([
   new Promise((resolve) => chrome.storage.local.get('educationList', (data) => {
     resolve((!chrome.runtime.lastError && data && Array.isArray(data.educationList)) ? data.educationList : []);
   })),
-  new Promise((resolve) => chrome.storage.managed.get(['gameDetectionMode', 'proxyDetectionMode'], (data) => {
+  new Promise((resolve) => chrome.storage.managed.get(['gameDetectionMode', 'proxyDetectionMode', 'chatDetectionMode'], (data) => {
     resolve(!chrome.runtime.lastError && data ? data : {});
   }))
 ]).then(([educationList, modes]) => {
@@ -756,14 +839,15 @@ Promise.all([
     diagnostics = { status: 'education', score: undefined, signals: [] };
     return;
   }
-  applyModes(modes.gameDetectionMode, modes.proxyDetectionMode);
+  applyModes(modes.gameDetectionMode, modes.proxyDetectionMode, modes.chatDetectionMode);
 });
 
 // Ændres indstillingerne i Admin-konsollen, slår det igennem på åbne sider
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== 'managed') return;
-  if (changes.gameDetectionMode || changes.proxyDetectionMode) {
-    applyModes(changes.gameDetectionMode?.newValue ?? gameMode, changes.proxyDetectionMode?.newValue ?? proxyMode);
+  if (changes.gameDetectionMode || changes.proxyDetectionMode || changes.chatDetectionMode) {
+    applyModes(changes.gameDetectionMode?.newValue ?? gameMode, changes.proxyDetectionMode?.newValue ?? proxyMode,
+      changes.chatDetectionMode?.newValue ?? chatMode);
   }
 });
 
