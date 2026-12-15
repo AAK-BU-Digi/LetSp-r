@@ -146,7 +146,7 @@ textarea{min-height:120px;font-family:ui-monospace,Consolas,monospace;font-size:
 
   <fieldset>
     <legend>Automatisk genkendelse</legend>
-    <p class="hint">Fanger spil og proxyer, som ikke står på listen. Start gerne med <i>Kun log</i> på en ny skole, og slå blokering til, når I har set resultatet.</p>
+    <p class="hint">Fanger spil, proxyer og chatrouletter, som ikke står på listen. Start gerne med <i>Kun log</i> på en ny skole, og slå blokering til, når I har set resultatet.</p>
     <label class="f">Spil</label>
     <div class="seg" role="radiogroup">
       <label><input type="radio" name="game" value="block" checked><span><b>Bloker</b><small>Standard</small></span></label>
@@ -158,6 +158,12 @@ textarea{min-height:120px;font-family:ui-monospace,Consolas,monospace;font-size:
       <label><input type="radio" name="proxy" value="block" checked><span><b>Bloker</b><small>Lukker fanen</small></span></label>
       <label><input type="radio" name="proxy" value="log"><span><b>Kun log</b><small>Registrerer</small></span></label>
       <label><input type="radio" name="proxy" value="off"><span><b>Fra</b><small>Ingen detektion</small></span></label>
+    </div>
+    <label class="f">Chatrouletter (videochat med tilfældige fremmede)</label>
+    <div class="seg" role="radiogroup">
+      <label><input type="radio" name="chat" value="block" checked><span><b>Bloker</b><small>Lukker fanen</small></span></label>
+      <label><input type="radio" name="chat" value="log"><span><b>Kun log</b><small>Registrerer</small></span></label>
+      <label><input type="radio" name="chat" value="off"><span><b>Fra</b><small>Ingen detektion</small></span></label>
     </div>
   </fieldset>
 
@@ -274,7 +280,7 @@ pre#json{margin:0;padding:16px;background:var(--code);color:#d9f0ff;font:14px/1.
 const LISTS = [
   { key: 'dailyCsvUrl', name: 'Blokeringsliste, daglig', hint: 'Sider der altid er spærret.' },
   { key: 'examCsvUrl', name: 'Blokeringsliste, eksamen', hint: 'Bruges i stedet for den daglige, når eksamen er valgt.' },
-  { key: 'educationCsvUrl', name: 'Undervisningsressourcer', hint: 'Sider der aldrig vurderes som spil eller proxy.' }
+  { key: 'educationCsvUrl', name: 'Undervisningsressourcer', hint: 'Sider der aldrig vurderes som spil, proxy eller chatroulette.' }
 ];
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -376,6 +382,7 @@ function build() {
   p.updateInterval = Number($('#interval').value);
   p.gameDetectionMode = radio('game');
   p.proxyDetectionMode = radio('proxy');
+  p.chatDetectionMode = radio('chat');
   p.aiBlockMode = radio('ai');
   p.blockedPageMode = radio('page');
   $('#extBox').hidden = p.blockedPageMode !== 'external';
@@ -408,6 +415,7 @@ function apply(p) {
   if (p.sheetMode) set('sheetMode', p.sheetMode);
   if (p.gameDetectionMode) set('game', p.gameDetectionMode);
   if (p.proxyDetectionMode) set('proxy', p.proxyDetectionMode);
+  if (p.chatDetectionMode) set('chat', p.chatDetectionMode);
   if (p.aiBlockMode) set('ai', p.aiBlockMode);
   if (p.blockedPageMode) set('page', p.blockedPageMode);
   if ('blockedPageUrl' in p) $('#pageUrl').value = p.blockedPageUrl || '';
@@ -436,11 +444,11 @@ $('#save').addEventListener('click', () => {
   } catch (e) { $('#copyMsg').textContent = 'Kunne ikke gemme her. Brug Kopiér.'; }
 });
 const KNOWN = new Set(['sheetMode', 'dailyCsvUrl', 'examCsvUrl', 'educationCsvUrl', 'updateInterval', 'gameDetectionMode',
-  'proxyDetectionMode', 'aiBlockMode', 'blockedPageMode', 'blockedPageUrl', 'debugLogging', 'refreshNow']);
+  'proxyDetectionMode', 'chatDetectionMode', 'aiBlockMode', 'blockedPageMode', 'blockedPageUrl', 'debugLogging', 'refreshNow']);
 const RETIRED = { reportFormUrl: 'Funktionen til fejlmeldinger findes ikke længere (fjernet i 1.15).' };
-const DEFAULTS = { sheetMode: 'daily', gameDetectionMode: 'block', proxyDetectionMode: 'block', aiBlockMode: 'enabled',
+const DEFAULTS = { sheetMode: 'daily', gameDetectionMode: 'block', proxyDetectionMode: 'block', chatDetectionMode: 'block', aiBlockMode: 'enabled',
   blockedPageMode: 'internal', updateInterval: 1800000, debugLogging: 'disabled', dailyCsvUrl: '', examCsvUrl: '', educationCsvUrl: '', blockedPageUrl: '' };
-const NAMES = { gameDetectionMode: 'Spil', proxyDetectionMode: 'Proxyer', aiBlockMode: 'AI i søgeresultater', sheetMode: 'Hvilken liste gælder',
+const NAMES = { gameDetectionMode: 'Spil', proxyDetectionMode: 'Proxyer', chatDetectionMode: 'Chatrouletter', aiBlockMode: 'AI i søgeresultater', sheetMode: 'Hvilken liste gælder',
   blockedPageMode: 'Blokeringsside', debugLogging: 'Fejlsøgning', updateInterval: 'Hent listerne igen' };
 
 function readPolicy(text) {
