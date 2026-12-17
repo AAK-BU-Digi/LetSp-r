@@ -631,6 +631,8 @@ function analyzeChat() {
   }
   const text = (document.body?.innerText || '').replace(/\s+/g, ' ').slice(0, 1500).toLowerCase();
   const lower = labels.map(l => l.toLowerCase());
+  // Menupunkter som "Omegle Alternatives" eller "Chatroulette" på en side, der allerede beskriver sig som videochat
+  if (lower.some(l => CHAT_STRONG.test(l))) { content += 2; signals.push('[chat] Menuen nævner Omegle-alternativer eller chatroulette (+2)'); }
   // "Rigtig" chatbrugerflade (2 point hver). En almindelig Start/Næste-knap eller en aldersgrænse (1 point)
   // findes også i artikler om chatrouletter, så de kan ikke alene udløse en blokering.
   let ui = 0, app = 0;
