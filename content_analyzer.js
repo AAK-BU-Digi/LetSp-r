@@ -603,11 +603,12 @@ function proxyAdvert() {
 // tekst og video. Der skal altid være begge dele: en artikel om Omegle har ingen startknap, og et videomøde
 // (Meet, Teams, Zoom, Jitsi) taler ikke om fremmede.
 const CHAT_STRONG = /\b(?:talk|chat|chatting|video\s?chat(?:ting)?|meet|connect|match(?:ed)?)\s+(?:with|to)\s+(?:random\s+|new\s+)?strangers?\b|\bstranger\s?(?:chat|cam)\b|\brandom\s+(?:video|cam|webcam|live)\s*(?:chat|call)s?\b|\bomegle\s+alternati\w*|\balternati\w*\s+(?:to\s+|a\s+|zu\s+|til\s+)?omegle\b|\bchat\s?roulette\b|\bvideo\s?chat\s+roulette\b|\bchat\s+med\s+fremmede\b|\btilfældig\s+videochat\b/;
-const CHAT_SOFT = /\b(?:1v1|one[- ]on[- ]one|1-on-1|live)\s+video\s*chat\b|\bvideo\s*chat\b.{0,80}\b(?:meet|make)\s+(?:new\s+)?(?:people|friends)\b|\b(?:meet|make)\s+(?:new\s+)?(?:people|friends)\b.{0,80}\bvideo\s*chat\b/;
-const CHAT_BUTTON = /^(?:start|start\s+(?:a\s+)?(?:random\s+)?(?:video\s+|text\s+|cam\s+)?(?:chat|call)(?:ting)?(?:\s+(?:now|for\s+free))?|start\s+chatting(?:\s+now)?|find\s+a\s+new\s+match|next|skip|new\s+chat|chat\s+now)\s*[!→›]?$/i;
+const VIDEO_CHAT = String.raw`video\s*(?:(?:&|and|\+)\s*text\s+)?chat`;
+const CHAT_SOFT = new RegExp(String.raw`\b(?:1v1|one[- ]on[- ]one|1-on-1|live)\s+${VIDEO_CHAT}\b|\b${VIDEO_CHAT}\b.{0,80}\b(?:meet|make)\s+(?:new\s+)?(?:people|friends)\b|\b(?:meet|make)\s+(?:new\s+)?(?:people|friends)\b.{0,80}\b${VIDEO_CHAT}\b`);
+const CHAT_BUTTON = /^(?:start|start\s+(?:a\s+)?(?:free\s+)?(?:random\s+)?(?:video\s+|text\s+|cam\s+)?(?:chat|call)(?:ting)?(?:\s+(?:now|for\s+free))?|start\s+chatting(?:\s+now)?|find\s+a\s+new\s+match|next|skip|new\s+chat|chat\s+now)\s*[!→›]?$/i;
 const CHAT_GENERIC = /^(?:start|next|skip)\s*[!→›]?$/i;
 const CHAT_FILTER = /^(?:gender|country|girls?\s+only|only\s+girls|select\s+your\s+gender)$/i;
-const CHAT_ONLINE = /\b\d[\d,.+]*\s*\+?\s*(?:users|people|strangers)?\s*(?:are\s+)?online\b/;
+const CHAT_ONLINE = /\b\d[\d,.+]*\s*[km]?\s*\+?\s*(?:(?:users|people|strangers)?\s*(?:are\s+)?online|(?:users|people|strangers)\s+(?:are\s+)?chatting\s+(?:(?:right\s+)?now|online))\b/;
 const CHAT_AGE = /\b(?:18\+|18\s+or\s+older|over\s+18|18\s+years)/;
 
 function analyzeChat() {
@@ -619,7 +620,7 @@ function analyzeChat() {
   const signals = [];
   let content = 0;
   if (CHAT_STRONG.test(seo) || CHAT_STRONG.test(heads)) { content += 5; signals.push('[chat] Beskriver sig som videochat med fremmede (+5)'); }
-  if (CHAT_SOFT.test(seo)) { content += 3; signals.push('[chat] Videochat for at møde nye mennesker (+3)'); }
+  if (CHAT_SOFT.test(seo) || CHAT_SOFT.test(heads)) { content += 3; signals.push('[chat] Videochat for at møde nye mennesker (+3)'); }
   if (content < 3) return none;   // Uden indhold kan brugerfladen ikke føre til blokering; spar resten
 
   const labels = [];
@@ -639,6 +640,10 @@ function analyzeChat() {
   if (lower.some(l => l === 'video' || l === 'video chat') && lower.some(l => l === 'text' || l === 'text chat')) { ui += 2; app++; signals.push('[chat] Valg mellem tekst og video (+2)'); }
   if (CHAT_ONLINE.test(text.slice(0, 800))) { ui += 2; app++; signals.push('[chat] Viser hvor mange der er online (+2)'); }
   if (CHAT_AGE.test(text)) { ui += 1; signals.push('[chat] Aldersgrænse 18+ (+1)'); }
+  // Nogle chatrouletter lægger hele chatten i et indlejret vindue fra en anden adresse, som LetSpær ikke kan se ind i.
+  // Når siden selv siger videochat med fremmede, tæller et vindue, der fylder det meste af siden, som chatbrugerfladen.
+  const frameShare = largeFrameShare();
+  if (frameShare >= 60) { ui += 2; app++; signals.push(`[chat] Chatten ligger i et stort indlejret vindue (${frameShare} %) (+2)`); }
   const block = (content >= 5 && ui >= 2 && app >= 1) || (content >= 3 && ui >= 4 && app >= 1) || (content >= 8 && ui >= 1);
   return { block, signals, content, ui };
 }
