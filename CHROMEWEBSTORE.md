@@ -1,6 +1,6 @@
 # Chrome Web Store – LetSpær
 
-> Sidst opdateret: 2026-12-14 (version 1.16)
+> Sidst opdateret: 2026-12-16 (version 1.17)
 >
 > Ét sted til alt, der skal udfyldes i Chrome Web Stores udviklerkonsol. Opdatér filen, når
 > rettigheder, dataforbrug eller funktioner ændres. Filen kommer ikke med i pakken (se `package.sh`).
@@ -127,6 +127,7 @@ Skal andre kommuner kunne installere selve udvidelsen og ikke kun bruge jeres li
 
 | Version | Dato | Ændringer | Status |
 |---|---|---|---|
+| 1.17 | 2026-12-16 | Spilportaler, der skriver "free … games online" eller "play … games online" med ord imellem, og som har mindst 8 spilkategorier i menuen, genkendes (fx drifted.com). Golf Hit og Golf Orbit er tilføjet til de kendte spil | Udkast |
 | 1.16 | 2026-12-15 | Ny chatroulette-detektion (chatDetectionMode): sider, der forbinder eleven med tilfældige fremmede over video, lukkes automatisk. Google Sites med en panikknap i menuen lukkes. Proxy-genkendelsen lukker også sider, der reklamerer for en proxy til at omgå filteret ("proxy" og "unblock"/"bypass" i titel, beskrivelse eller nøgleord) | Udkast |
 | 1.15 | 2026-12-14 | Produktionsversion. Indeholder 1.14. Funktionen til fejlmeldinger er fjernet; intet sendes fra enheden ud over værtsnavnet til en ekstern blokeringsside. Spilportaler på gitlab.io, cloudfront.net og S3 lukkes helt. Analysen belaster elevernes maskiner mindre: siden analyseres kun igen, når den har ændret sig. Nyt forsøg ved fejlet hentning og nedre grænse for updateInterval. Blokeringslisten gælder også gennem Google Oversæt. Ny spil-detektion med indhold, teknik og fem regler (erstatter pointgrænsen). Ny genkendelse af web-proxyer (proxyDetectionMode) | Publiceret |
 | 1.14 | **[bekræft]** | Søgeresultatsider analyseres ikke af spil-detektionen. Luanti og Minetest genkendes. Eksempel-JSON med sikre standardværdier | Udkast |
