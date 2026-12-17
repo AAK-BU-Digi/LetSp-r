@@ -222,7 +222,7 @@ const GAME_NAMES = [
   'highway racer', 'football legends', 'basket random', 'volley random', 'boxing random', 'soccer random',
   'melon playground', 'melon sandbox', 'lolbeans', 'fall guys', 'slope rider', 'tap road', 'curve rush', 'speed stars',
   'death run 3d', 'veck.io', 'wacky flip', 'shape rush', 'soflo wheelie life', 'chill guy clicker', 'steal a brainrot',
-  'italian brainrot', 'planet clicker', 'ragdoll playground', 'stunt bike extreme', 'traffic rally', 'rocket goal'
+  'italian brainrot', 'planet clicker', 'ragdoll playground', 'stunt bike extreme', 'traffic rally', 'rocket goal', 'golf hit', 'golf orbit'
 ];
 // Navne, der også er almindelige ord eller undervisningsemner ("slope" i matematik, "snake" i
 // programmering, "minecraft" i Minecraft Education). De tæller kun i titlen sammen med et spilord,
@@ -246,6 +246,11 @@ const SEO_PHRASES = ['free online games', 'play now for free', 'addicting games'
   'y8 games', 'y9 games', 'spil gratis onlinespil', 'gratis onlinespil', 'play game online', 'play free games',
   'browser games', 'html5 games', 'online games for free', 'gratis spil', 'free games',
   'spil gratis online', 'gratis online spil', 'spil dem gratis online', 'spill dem gratis online', 'chơi game online'];
+// Mønstre for SEO-fraser med ord imellem. "Free shipping on board games online" er en butik, ikke en portal.
+const SEO_PATTERNS = [
+  ['free … games online', /\bfree\s+(?!shipping|delivery|returns)(?:[a-z0-9&'-]+\s+){1,3}games\s+online\b/],
+  ['play … games online', /\bplay\s+(?:[a-z0-9&'-]+\s+){1,3}games\s+(?:online|for\s+free)\b/]
+];
 const BEHAVIOR_WORDS = ['wasd', 'press spacebar', 'play fullscreen', 'click to play', 'tap to start',
   'press enter to start', 'left click to shoot'];
 
@@ -370,6 +375,7 @@ function catalogInfo() {
   const names = new Set();
   const gameLinks = new Set();
   const tiles = new Set();      // Fliser: billedlinks til /navn-paa-spil på samme side
+  const categories = new Set(); // Menupunkter som "Racing Games", "Car Games", "Puzzle Games" 
   let playButtons = 0;          // Links med teksten "Play" / "Play now" (én pr. spil på mange portaler)
   const parts = [];
   const links = document.querySelectorAll('a[href]');
@@ -392,10 +398,12 @@ function catalogInfo() {
     if (/\/(?:games?|spil|spel|play|g)\/[^/?#]{3,}/.test(path)) gameLinks.add(/\.(php|aspx?|html?)$/.test(path) ? path + search : path);
     if (sameHost && /^\/[a-z0-9]+(?:-[a-z0-9]+)*\/?$/.test(path) && path.length > 3 && a.querySelector('img, picture')) tiles.add(path);
     if (/^\s*(play|play now|play game|spil|spil nu|jetzt spielen)\s*$/i.test(a.textContent || '')) playButtons++;
+    const linkText = (a.textContent || '').trim().toLowerCase();
+    if (sameHost && linkText.length <= 30 && /^[a-z0-9&' -]{2,24}\s+games$/.test(linkText) && linkText !== 'video games') categories.add(linkText);
   }
   const text = parts.join(' | ').toLowerCase();
   for (const m of text.matchAll(GAME_NAMES_REGEX)) names.add(m[1].toLowerCase());
-  return { names: [...names], gameLinks: gameLinks.size, tiles: tiles.size, playButtons };
+  return { names: [...names], gameLinks: gameLinks.size, tiles: tiles.size, playButtons, categories: categories.size };
 }
 
 // =================================================
@@ -468,9 +476,13 @@ function analyzeGame() {
   }
   const seoHits = SEO_PHRASES.filter(p => containsWholeWord(seoText, p))
     .filter((p, _, all) => !all.some(q => q !== p && q.includes(p)));   // "gratis onlinespil" tæller ikke oven i "spil gratis onlinespil"
+  // "Free Drift & Car Games Online", "Play Racing Games Online": frasen med op til tre ord imellem
+  for (const [label, re] of SEO_PATTERNS) if (!seoHits.length && re.test(seoText)) seoHits.push(label);
   seoHits.slice(0, 2).forEach(p => add(content, `SEO-spilfrase: "${p}"`, 4));
   // En portal skriver frasen i selve fanens titel ("Free Online Games | …"); en nyhed eller anmeldelse sjældent
-  if (seoHits.some(p => containsWholeWord(title, p))) add(content, 'SEO-spilfrase i titlen', 3);
+  if (seoHits.some(p => containsWholeWord(title, p)) || SEO_PATTERNS.some(([l, re]) => seoHits.includes(l) && re.test(title))) {
+    add(content, 'SEO-spilfrase i titlen', 3);
+  }
   if (containsWholeWord(metaKeywords, 'game') && containsWholeWord(metaKeywords, 'play') && containsWholeWord(metaKeywords, 'online')) {
     add(content, 'Spilord i meta keywords', 3);
   }
@@ -493,6 +505,10 @@ function analyzeGame() {
   // (butikker, nyheder), så det tæller kun, når siden selv kalder sig noget med spil eller har mange "Play"-links.
   const tileCatalog = catalog.tiles >= 20 && (hasGameWord(seoText) || catalog.playButtons >= 5);
   if (tileCatalog) add(content, `Spilfliser: ${catalog.tiles} billedlinks til spil`, 4);
+  // Mange spilkategorier i menuen ("Racing Games", "Car Games" …). En brætspilsbutik kan også have dem,
+  // så de tæller kun sammen med en SEO-spilfrase og blokerer aldrig alene.
+  const gameCategories = catalog.categories >= 8 && seoHits.length > 0;
+  if (gameCategories) add(content, `Spilkategorier i menuen: ${catalog.categories}`, 3);
 
   // Styringsinstrukser læses i sidens tekst (dyrt), så kun når siden ellers har et spilsignal
   if (content.length || decisive.length || probe.engines.size || document.querySelector('canvas')) {
@@ -528,7 +544,7 @@ function analyzeGame() {
   const technicalPoints = sum(technical);
   const strongTechnical = engines.size > 0 || pointerLocked;
   // Typisk for portaler, sjældent for anmeldelser og nyheder: SEO-fraser, spilkatalog, spilord i meta keywords
-  const portalSignal = catalogFound || tileCatalog || seoHits.length > 0 || content.some(x => x.label === 'Spilord i meta keywords');
+  const portalSignal = catalogFound || tileCatalog || gameCategories || seoHits.length > 0 || content.some(x => x.label === 'Spilord i meta keywords');
   let rule = '';
   if (decisive.length) rule = 'Afgørende signal';
   else if (contentPoints >= 3 && technicalPoints >= 3) rule = 'Indhold og teknik';
