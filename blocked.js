@@ -29,6 +29,9 @@
     } else if (reason === 'proxy') {
         message = `Proxy-tjeneste, der bruges til at komme uden om skolens filter.`;
         consoleMsg = `[LetSpær] Siden er blokeret af proxy-detektionen.`;
+    } else if (reason === 'chat') {
+        message = `Chatroulette: videochat med tilfældige fremmede.`;
+        consoleMsg = `[LetSpær] Siden er blokeret af chatroulette-detektionen.`;
     } else if (reason === 'iframe_game') {
         message = `Spil-detektion i indlejret ramme (iframe).`;
         consoleMsg = `[LetSpær] Indlejret iframe blokeret pga. spilindhold.`;
