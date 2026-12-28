@@ -356,10 +356,16 @@ async function test(key) {
       const e = parseEntry(raw);
       if (e && e.params) params.push(raw); else if (!e) skipped.push(raw); else if (!seen.has(e.text)) { seen.add(e.text); ok.push(e.text); }
     }
-    st.classList.add(params.length ? 'bad' : 'good');
+    // Linjer med punktum, der ikke kunne læses, er næsten altid adresser med en fejl (fx hhttps://)
+    const typo = /^\s*(?:[a-z]{0,10}[:;]\/+|h+t+p+s*\/+|\/+)/i;
+    const suspicious = skipped.filter(x => x.includes('.'));
+    const typos = suspicious.filter(x => typo.test(x)), others = suspicious.filter(x => !typo.test(x));
+    st.classList.add(params.length || suspicious.length ? 'bad' : 'good');
     st.innerHTML = `<b>${ok.length} adresser</b> læst${skipped.length ? `, ${skipped.length} linjer sprunget over (ikke adresser)` : ''}.` +
       (ok.length ? `<ul>${ok.slice(0, 6).map(x => `<li><code>${esc(x)}</code></li>`).join('')}${ok.length > 6 ? '<li>…</li>' : ''}</ul>` : '') +
-      (params.length ? `<p style="margin:8px 0 0">${params.length} adresse(r) med ? eller # springes over af LetSpær: ${params.slice(0, 3).map(x => `<code>${esc(x)}</code>`).join(', ')}. Skriv dem uden parametre.</p>` : '');
+      (params.length ? `<p style="margin:8px 0 0">${params.length} adresse(r) med ? eller # springes over af LetSpær: ${params.slice(0, 3).map(x => `<code>${esc(x)}</code>`).join(', ')}. Skriv dem uden parametre.</p>` : '')
+      (typos.length ? `<p style="margin:8px 0 0">${typos.length} adresse(r) har en stavefejl i starten: ${typos.slice(0, 3).map(x => `<code>${esc(x)}</code>`).join(', ')}. Ret dem i arket, fx til <code>https://</code>, eller skriv kun domænet.</p>` : '') +
+      (others.length ? `<p style="margin:8px 0 0">${others.length} linje(r) ligner adresser, men kan ikke læses: ${others.slice(0, 3).map(x => `<code>${esc(x)}</code>`).join(', ')}.</p>` : '');
   } catch (e) {
     st.classList.add('bad');
     st.textContent = 'Kunne ikke hente listen herfra (' + (e.message || 'netværksfejl') + '). Tjek at arket er publiceret eller delt med "Alle med linket". Åbnes værktøjet inde i Claude, kan testen ikke hente noget; åbn det fra GitHub Pages.';
