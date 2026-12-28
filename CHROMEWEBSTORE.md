@@ -1,6 +1,6 @@
 # Chrome Web Store – LetSpær
 
-> Sidst opdateret: 2026-12-17 (version 1.17)
+> Sidst opdateret: 2026-12-26 (version 1.18)
 >
 > Ét sted til alt, der skal udfyldes i Chrome Web Stores udviklerkonsol. Opdatér filen, når
 > rettigheder, dataforbrug eller funktioner ændres. Filen kommer ikke med i pakken (se `package.sh`).
@@ -127,7 +127,8 @@ Skal andre kommuner kunne installere selve udvidelsen og ikke kun bruge jeres li
 
 | Version | Dato | Ændringer | Status |
 |---|---|---|---|
-| 1.17 | 2026-12-17 | Indeholder 1.16, som ikke blev udgivet for sig. Ny chatroulette-detektion (chatDetectionMode): sider, der forbinder eleven med tilfældige fremmede over video, lukkes automatisk. Google Sites med en panikknap i menuen lukkes. Proxy-genkendelsen lukker også sider, der reklamerer for en proxy til at omgå filteret ("proxy" og "unblock"/"bypass" i titel, beskrivelse eller nøgleord). Spilportaler, der skriver "free … games online" eller "play … games online" med ord imellem, og som har mindst 8 spilkategorier i menuen, genkendes (fx drifted.com). Golf Hit og Golf Orbit er tilføjet til de kendte spil. Chatrouletter genkendes også, når chatten ligger i et stort indlejret vindue, når der står "Video & Text Chat", ved knapper som "Start Free Chat" og ved menupunkter som "Omegle Alternatives" | Udkast |
+| 1.18 | 2026-12-26 | Stavefejl i starten af en adresse i listerne (fx "hhttps://", "htps://" eller "https//") rettes automatisk, så adressen ikke springes over. Rettede adresser og linjer, der ligner adresser, men ikke kan læses, skrives altid i loggen. Politikværktøjets "Prøv linket" viser dem også | Udkast |
+| 1.17 | 2026-12-17 | Indeholder 1.16, som ikke blev udgivet for sig. Ny chatroulette-detektion (chatDetectionMode): sider, der forbinder eleven med tilfældige fremmede over video, lukkes automatisk. Google Sites med en panikknap i menuen lukkes. Proxy-genkendelsen lukker også sider, der reklamerer for en proxy til at omgå filteret ("proxy" og "unblock"/"bypass" i titel, beskrivelse eller nøgleord). Spilportaler, der skriver "free … games online" eller "play … games online" med ord imellem, og som har mindst 8 spilkategorier i menuen, genkendes (fx drifted.com). Golf Hit og Golf Orbit er tilføjet til de kendte spil. Chatrouletter genkendes også, når chatten ligger i et stort indlejret vindue, når der står "Video & Text Chat", ved knapper som "Start Free Chat" og ved menupunkter som "Omegle Alternatives" | Publiceret |
 | 1.15 | 2026-12-14 | Produktionsversion. Indeholder 1.14. Funktionen til fejlmeldinger er fjernet; intet sendes fra enheden ud over værtsnavnet til en ekstern blokeringsside. Spilportaler på gitlab.io, cloudfront.net og S3 lukkes helt. Analysen belaster elevernes maskiner mindre: siden analyseres kun igen, når den har ændret sig. Nyt forsøg ved fejlet hentning og nedre grænse for updateInterval. Blokeringslisten gælder også gennem Google Oversæt. Ny spil-detektion med indhold, teknik og fem regler (erstatter pointgrænsen). Ny genkendelse af web-proxyer (proxyDetectionMode) | Publiceret |
 | 1.14 | **[bekræft]** | Søgeresultatsider analyseres ikke af spil-detektionen. Luanti og Minetest genkendes. Eksempel-JSON med sikre standardværdier | Udkast |
 | 1.13 | **[bekræft]** | AI-filteret skjuler ikke længere almindelige søgeresultater; regler pr. søgemaskine; nordiske sprog; Googles AI-tilstand via /ai og /aimode omdirigeres. Ny værdi aiBlockMode "strict" viser alle Google-søgninger i Web-visningen. Blokeringslisten har altid forrang | Udkast |
