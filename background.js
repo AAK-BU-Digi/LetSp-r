@@ -174,7 +174,10 @@ function parseEntry(raw) {
   let s = raw.replace(/["']/g, '').trim().toLowerCase();
   if (!s) return null;
 
-  s = s.replace(/^https?:\/\//, '');
+  // Stavefejl i starten (hhttps://, htps://, https:/, https//) rettes, så adressen ikke springes over
+  const before = s;
+  s = s.replace(/^[a-z]{0,10}[:;]\/+/, '').replace(/^h+t+p+s*\/+/, '').replace(/^\/+/, '');
+  const fixed = before !== s && !/^https?:\/\/[^/]/.test(before);
   s = s.replace(/^\*\./, '');
   s = s.replace(/^www\./, '');
   // En regel kan ikke matche parametre præcist, og at fjerne dem ville gøre reglen BREDERE end
@@ -221,6 +224,7 @@ function parseEntry(raw) {
     host,
     path,
     wildcardTld,
+    fixed,
     display: wildcardTld ? `${host}.*${path}` : host + path
   };
 }
@@ -243,6 +247,7 @@ function parseCsv(text, label) {
   const seen = new Set();
   const skipped = [];
   const withParams = [];
+  const fixedTypos = [];
 
   for (const line of text.split(/\r?\n/)) {
     const cell = firstCsvField(line.trim());
@@ -258,6 +263,7 @@ function parseCsv(text, label) {
         skipped.push(raw);
         continue;
       }
+      if (entry.fixed) fixedTypos.push(raw);
       const key = (entry.wildcardTld ? 'w:' : 'd:') + entry.host + entry.path;
       if (!seen.has(key)) {
         seen.add(key);
@@ -269,6 +275,14 @@ function parseCsv(text, label) {
   // Logges altid (også uden debugLogging), da det er en fejl i listen, som administratoren skal rette
   if (withParams.length > 0) {
     LetSpaerLog.error(`[LetSpær:BG] ${label}: ${withParams.length} adresse(r) indeholder ? eller # og er sprunget over. Skriv domænet eller stien uden parametre:`, withParams.slice(0, 20));
+  }
+  if (fixedTypos.length > 0) {
+    LetSpaerLog.error(`[LetSpær:BG] ${label}: ${fixedTypos.length} adresse(r) havde en stavefejl i starten og er rettet. Ret dem gerne i listen:`, fixedTypos.slice(0, 20));
+  }
+  // Linjer med punktum ligner adresser med en fejl. De logges altid; resten (fx overskrifter) kun ved fejlsøgning.
+  const suspicious = skipped.filter(x => x.includes('.'));
+  if (suspicious.length > 0) {
+    LetSpaerLog.error(`[LetSpær:BG] ${label}: ${suspicious.length} linje(r) ligner adresser, men kunne ikke læses og er sprunget over:`, suspicious.slice(0, 20));
   }
   if (skipped.length > 0) {
     LetSpaerLog.log(`[LetSpær:BG] ${label}: Sprang ${skipped.length} linje(r) over, som ikke er gyldige adresser:`, skipped.slice(0, 20));
